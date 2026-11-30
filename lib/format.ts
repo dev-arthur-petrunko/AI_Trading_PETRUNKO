@@ -1,4 +1,13 @@
-// Number / time formatting helpers (en-RU consistent display).
+// Number / time formatting helpers (locale-driven display).
+
+/** Locale for date rendering; follows the active UI language (uk-UA / en-US). */
+let DATE_LOCALE = "uk-UA";
+export function setLocale(locale: string) {
+  DATE_LOCALE = locale;
+}
+export function getLocale(): string {
+  return DATE_LOCALE;
+}
 
 export function fmtPrice(v: number | undefined, sym = "BTC"): string {
   if (v === undefined || !Number.isFinite(v)) return "—";
@@ -53,11 +62,11 @@ export function hms(t: number): string {
 
 export function fmtDate(t: number): string {
   if (!t) return "—";
-  return new Date(t).toLocaleDateString("ru-RU", { month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(t).toLocaleDateString(DATE_LOCALE, { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export function md(t: number): string {
-  return new Date(t).toLocaleDateString("ru-RU", { month: "short", year: "2-digit" });
+  return new Date(t).toLocaleDateString(DATE_LOCALE, { month: "short", year: "2-digit" });
 }
 
 export function monthKey(t: number): string {

@@ -20,11 +20,20 @@ type Resp = {
   currentT: number;
 };
 
-/** АНАЛОГИ: full timeline + table of the top matches with their outcomes. */
+/** ANALOGS: full timeline + table of the top matches with their outcomes. */
 export function AnalogsView() {
   const { symbol, swapKey, forecast, t } = useStore();
   const [data, setData] = useState<Resp | null>(null);
   const [sel, setSel] = useState<Analog | null>(null);
+
+  const col = t("an.col") as Record<string, string>;
+  const AN_COLS = {
+    period: col.period,
+    sim: col.sim,
+    d1: col.d1,
+    d7: col.d7,
+    d30: col.d30,
+  } as const;
 
   useEffect(() => {
     let dead = false;
@@ -48,10 +57,10 @@ export function AnalogsView() {
         <AnalogTimeline />
       </Panel>
 
-      <Panel title={`Топ аналогов ${symbol} · окно ${data?.windowLen ?? "—"} свечей`} icon="≡" delay={160} className="an-list" flush>
+      <Panel title={t("an.list", symbol, data?.windowLen ?? "—")} icon="≡" delay={160} className="an-list" flush>
         <div className="lst scroll-thin">
           <div className="h mono">
-            <span>ПЕРИОД</span><span>СХОЖЕСТЬ</span><span>ЧЕРЕЗ 24Ч</span><span>7Д</span><span>30Д</span>
+            <span>{AN_COLS.period}</span><span>{AN_COLS.sim}</span><span>{AN_COLS.d1}</span><span>{AN_COLS.d7}</span><span>{AN_COLS.d30}</span>
           </div>
           {(data?.analogs ?? []).map((a) => (
             <div key={a.t} className={`r ${sel?.t === a.t ? "on" : ""}`} onClick={() => setSel(a)}>
@@ -65,19 +74,13 @@ export function AnalogsView() {
               <span className={`mono ${a.r30d >= 0 ? "bull" : "bear"}`}>{fmtPct(a.r30d, 1)}</span>
             </div>
           ))}
-          {!data?.analogs?.length && <div className="empty mono dim">аналоги ещё не посчитаны…</div>}
+          {!data?.analogs?.length && <div className="empty mono dim">{t("an.empty")}</div>}
         </div>
       </Panel>
 
       <Panel title={t("an.how")} icon="?" delay={240} className="an-how">
         <p className="how mono">
-          1. Окно {data?.windowLen ?? "—"} свечей ({data?.tf === "1d" ? "дневные" : "часовые"}) превращается в «форму кривой»:
-          нормируем лог-возвраты, чтобы сравнивать 2018 год с 2025-м.
-          <br />2. Скользим по всей истории: косинусная схожесть/корреляция Пирсона — грубая фильтрация,
-          затем DTW (динамическое выравнивание времени) уточняет ранжир.
-          <br />3. Топ-50 без пересечения с текущим окном. Для каждого — доходность через 24ч / 7д / 30д.
-          <br />4. P(up) — взвешенная доля «вверх» (более похожие весят больше: вес = схожесть³).
-          <br />5. Дальше — смесь с техникой, микроструктурой и режимом рынка.
+          {t("an.howText")}
         </p>
       </Panel>
 

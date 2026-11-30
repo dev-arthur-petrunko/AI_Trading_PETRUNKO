@@ -26,9 +26,9 @@ type Ctx = {
   history: number[];
 };
 
-/** METRICS как 6 карточек-спутников левой дуги орбиты (ТЗ v3 §B2):
- *  каждая метрика — отдельная ArcCard (280u×84u, акцент слева, спарклайн снизу).
- *  RECEIVE публикации ядра (`aps-out`): карточки вспыхивают + чип «◄ ИЗ ЯДРА». */
+/** METRICS as 6 satellite cards of the left orbit arc (spec v3 §B2):
+ *  each metric is its own ArcCard (280u×84u, accent left, sparkline bottom).
+ *  RECEIVE core publication (`aps-out`): cards flash + a “◄ FROM CORE” chip. */
 export function MetricCards() {
   const { forecast, candles, symbol, fng, t } = useStore();
   const series = useMemo(() => candles.map((c) => c.c), [candles]);
@@ -128,7 +128,7 @@ export function MetricCards() {
   return (
     <>
       {core && (
-        <span className={`from-core mono ${lit ? "lit" : ""}`} key={core.at}>◄ ИЗ ЯДРА: {core.label}</span>
+        <span className={`from-core mono ${lit ? "lit" : ""}`} key={core.at}>{t("mc.core")} {core.label}</span>
       )}
       {metrics.map((m, i) => {
         const tone = m.tone(ctx);
@@ -136,7 +136,7 @@ export function MetricCards() {
           <ArcCard
             key={m.key}
             id={`mc-${m.key}`}
-            className={`ml-${i + 1} mc-${m.key}`}
+            className={`ml-${i + 1}`}
             label={m.label}
             sub={m.key === "prob" && fng ? `F&G ${fng.value} · ${fng.label}` : undefined}
             accent={m.accent}
@@ -147,14 +147,14 @@ export function MetricCards() {
         );
       })}
       <Style>{`
-        /* карточки-спутники лежат в сетке HERO напрямую (ячейки ml-1..6 заданы классом) */
+        /* satellite cards sit directly in the HERO grid (cells ml-1..6 set by class) */
         .dash-grid .ml-1 { grid-column: 1 / span 2; grid-row: 1; }
         .dash-grid .ml-2 { grid-column: 1 / span 2; grid-row: 2; }
         .dash-grid .ml-3 { grid-column: 1 / span 2; grid-row: 3; }
         .dash-grid .ml-4 { grid-column: 1 / span 2; grid-row: 4; }
         .dash-grid .ml-5 { grid-column: 1 / span 2; grid-row: 5; }
         .dash-grid .ml-6 { grid-column: 1 / span 2; grid-row: 6; }
-        /* чип «ИЗ ЯДРА» — маленьким тегом над шапкой первой карточки (§B4) */
+        /* “FROM CORE” chip — a small tag above the first card’s header (§B4) */
         .from-core {
           position: absolute; top: calc(var(--u) * -10); left: 0; z-index: 3;
           font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.08em;

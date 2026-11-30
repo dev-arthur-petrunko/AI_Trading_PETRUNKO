@@ -7,8 +7,8 @@ import { ForecastFan } from "@/components/panels/ForecastFan";
 import { AiEnginePanel } from "@/components/views/AiView";
 import { COLORS, fmtPct, fmtNum } from "@/lib/format";
 
-/** ПРОГНОЗЫ (переработано, задача 4): ансамбль + AI + горизонты + распределение
- *  + риск-факторы + бэктест-метрики + веер. Больше информации в отведённом месте. */
+/** FORECASTS (reworked, task 4): ensemble + AI + horizons + distribution
+ *  + risk factors + backtest metrics + fan. More info in its own place. */
 export function ForecastView() {
   const { forecast, symbol, backtest, depth, stats, fng, t } = useStore();
   const f = forecast;
@@ -16,10 +16,10 @@ export function ForecastView() {
   const comp = f?.components;
   const rows = comp
     ? [
-        { key: "analogs", label: "Аналоги (топ-50, DTW + корреляция)", w: comp.analogs.w, p: comp.analogs.p },
-        { key: "technical", label: "Техника: RSI / MACD / Bollinger / EMA", w: comp.technical.w, p: comp.technical.p },
-        { key: "micro", label: "Микроструктура: стакан / funding / OI", w: comp.micro.w, p: comp.micro.p },
-        { key: "regime", label: "Режим рынка: волатильность + тренд", w: comp.regime.w, p: comp.regime.p },
+        { key: "analogs", label: t("fc.cAnalogs"), w: comp.analogs.w, p: comp.analogs.p },
+        { key: "technical", label: t("fc.cTech"), w: comp.technical.w, p: comp.technical.p },
+        { key: "micro", label: t("fc.cMicro"), w: comp.micro.w, p: comp.micro.p },
+        { key: "regime", label: t("fc.cRegime"), w: comp.regime.w, p: comp.regime.p },
       ]
     : [];
 
@@ -28,7 +28,7 @@ export function ForecastView() {
   return (
     <div className="fc">
       {/* row 1 */}
-      <Panel title={`Прогноз ${symbol} · ансамбль`} icon="⌬" delay={80} className="fc-prob">
+      <Panel title={t("fc.title", symbol)} icon="⌬" delay={80} className="fc-prob">
         <div className="probs">
           <div className="split">
             {f ? (
@@ -38,7 +38,7 @@ export function ForecastView() {
                 <Seg v={f.probDown} color={COLORS.bear} label="DOWN" />
               </>
             ) : (
-              <div className="dim mono">расчёт выполняется…</div>
+              <div className="dim mono">{t("common.computing")}</div>
             )}
           </div>
           <div className="big mono">
@@ -48,17 +48,17 @@ export function ForecastView() {
             </span>
           </div>
           <div className="meta mono">
-            горизонт <b className="cy">{f?.horizonDays ?? "—"} дн.</b> · аналогов{" "}
-            <b className="cy">{f?.count ?? 0}</b> · вверх <b className="bull">{f?.upCount ?? 0}</b> ·
-            уверенность{" "}
+            {t("fc.horizon")} <b className="cy">{f?.horizonDays ?? "—"} {t("fc.daysShort")}</b> · {t("fc.analogs")}{" "}
+            <b className="cy">{f?.count ?? 0}</b> · {t("fc.upCount")} <b className="bull">{f?.upCount ?? 0}</b> ·
+            {t("fc.conf")}{" "}
             <b className={f && f.clearEdge ? "cy" : "amber"}>
               {f ? (f.confidence * 100).toFixed(0) + "%" : "—"}
             </b>
-            {!f?.clearEdge && f ? <b className="amber"> · NO CLEAR EDGE</b> : null}
+            {!f?.clearEdge && f ? <b className="amber"> {t("fc.noEdge")}</b> : null}
           </div>
           <div className="mini mono">
-            медиана 7д <b className={ (f?.medianMove?.d7 ?? 0) >= 0 ? "bull" : "bear"}>{fmtPct(f?.medianMove?.d7, 1)}</b> ·
-            спред <b className="amber">{fmtPct(f?.spread?.d7, 1)}</b> · схожесть топ{" "}
+            {t("fc.median7")} <b className={ (f?.medianMove?.d7 ?? 0) >= 0 ? "bull" : "bear"}>{fmtPct(f?.medianMove?.d7, 1)}</b> ·
+            {t("fc.spread")} <b className="amber">{fmtPct(f?.spread?.d7, 1)}</b> · {t("fc.topSim")}{" "}
             <b className="cy">{f?.best ? Math.round(f.best.sim * 100) + "%" : "—"}</b>
           </div>
           <p className="txt mono">{f?.text ?? ""}</p>
@@ -72,8 +72,8 @@ export function ForecastView() {
               <div className="wtop mono">
                 <span className="lbl">{r.label}</span>
                 <span className="vals">
-                  <b className="cy">вес {(r.w * 100).toFixed(0)}%</b>
-                  <b style={{ color: r.p >= 0.5 ? COLORS.bull : COLORS.bear }}>голос {(r.p * 100).toFixed(0)}%</b>
+                  <b className="cy">{t("fc.weight")} {(r.w * 100).toFixed(0)}%</b>
+                  <b style={{ color: r.p >= 0.5 ? COLORS.bull : COLORS.bear }}>{t("fc.vote")} {(r.p * 100).toFixed(0)}%</b>
                 </span>
               </div>
               <div className="wbar">
@@ -89,8 +89,8 @@ export function ForecastView() {
             </div>
           ))}
           <div className="wnote mono dim">
-            Итог: взвешенная смесь = <b className="cy">{f ? (f.components.total * 100).toFixed(1) : "—"}%</b>.
-            Микроструктура — live; в бэктесте её вес честно перераспределён.
+            {t("fc.total")} = <b className="cy">{f ? (f.components.total * 100).toFixed(1) : "—"}%</b>.
+            {" "}{t("fc.microNote")}
           </div>
         </div>
       </Panel>
@@ -105,7 +105,7 @@ export function ForecastView() {
           {f ? (
             <table>
               <thead>
-                <tr><th>ГОРИЗОНТ</th><th>МЕДИАНА</th><th>10%</th><th>50%</th><th>90%</th></tr>
+                <tr><th>{t("fc.ensemble")}</th><th>{t("fc.medianCol")}</th><th>10%</th><th>50%</th><th>90%</th></tr>
               </thead>
               <tbody>
                 {(["d1", "d7", "d30"] as const).map((k) => {
@@ -114,7 +114,7 @@ export function ForecastView() {
                   if (!q) return null;
                   return (
                     <tr key={k}>
-                      <td className="cy">{k === "d1" ? "24 часа" : k === "d7" ? "7 дней" : "30 дней"}</td>
+                      <td className="cy">{t(k === "d1" ? "fc.h24" : k === "d7" ? "fc.d7" : "fc.d30")}</td>
                       <td className={m >= 0 ? "bull" : "bear"}>{fmtPct(m, 1)}</td>
                       <td className="dim">{fmtPct(q.p10, 1)}</td>
                       <td>{fmtPct(q.p50, 1)}</td>
@@ -125,12 +125,16 @@ export function ForecastView() {
               </tbody>
             </table>
           ) : (
-            <div className="dim">нет данных</div>
+            <div className="dim">{t("bt.noData")}</div>
           )}
           <div className="note dim">
             {backtest?.computed
-              ? `Бэктест (горизонт ${backtest.horizonDays} д., 2 года): точность ${fmtNum(backtest.hitRateAll * 100, 1)}% vs «всегда вверх» ${fmtNum(backtest.baselineUp * 100, 1)}%.`
-              : "Бэктест рассчитывается…"}
+              ? t("fc.btNote", {
+                  h: backtest.horizonDays,
+                  a: fmtNum(backtest.hitRateAll * 100, 1),
+                  b: fmtNum(backtest.baselineUp * 100, 1),
+                })
+              : t("common.computing")}
           </div>
         </div>
       </Panel>
@@ -211,11 +215,11 @@ function Seg({ v, color, label }: { v: number; color: string; label: string }) {
   );
 }
 
-/** Гистограмма возвратов топ-аналогов (поле bins из прогноза). */
+/** Histogram of top-analog returns (field bins from the forecast). */
 function DistChart() {
-  const { forecast } = useStore();
+  const { forecast, t } = useStore();
   const bins = forecast?.bins;
-  if (!bins || !bins.centers.length) return <div className="empty mono dim">нет данных</div>;
+  if (!bins || !bins.centers.length) return <div className="empty mono dim">{t("bt.noData")}</div>;
   const W = 600, H = 150;
   const max = Math.max(...bins.shares, 0.01);
   const n = bins.centers.length;
@@ -266,13 +270,13 @@ function DistChart() {
         />
       </svg>
       <div className="dist-note mono">
-        ось X: исход за {forecast?.horizonDays ?? 7} дн, % · высота: доля аналогов · янтарная = ноль (слева падали, справа росли)
+        {t("fc.distNote", { n: forecast?.horizonDays ?? 7 })}
       </div>
     </div>
   );
 }
 
-/** Риск-факторы: строка на метрику, цвет = вклад в риск. */
+/** Risk factors: one row per metric, colour = contribution to risk. */
 function RiskRows(p: {
   funding?: number;
   oiChange?: number;
@@ -280,35 +284,37 @@ function RiskRows(p: {
   rsiChg?: number;
   fng?: number;
 }) {
+  const { t } = useStore();
+  const noData = t("bt.noData");
   const items: { n: string; v: string; s: string; c: string }[] = [
     {
-      n: "Funding rate",
+      n: t("fc.risk1"),
       v: p.funding !== undefined ? `${(p.funding * 100).toFixed(4)}%` : "—",
-      s: p.funding === undefined ? "нет данных" : Math.abs(p.funding) > 0.0005 ? "перекос позиций" : "норма",
+      s: p.funding === undefined ? noData : Math.abs(p.funding) > 0.0005 ? t("rk.skew") : t("rk.normal"),
       c: p.funding === undefined ? COLORS.dim : Math.abs(p.funding) > 0.0005 ? (p.funding > 0 ? COLORS.bear : COLORS.bull) : COLORS.cyan,
     },
     {
-      n: "ΔOI (24ч)",
+      n: t("fc.risk2"),
       v: p.oiChange !== undefined ? fmtPct(p.oiChange, 1) : "—",
-      s: p.oiChange === undefined ? "нет данных" : Math.abs(p.oiChange) > 0.05 ? "деньги входят в рынок" : "спокойно",
+      s: p.oiChange === undefined ? noData : Math.abs(p.oiChange) > 0.05 ? t("rk.oiIn") : t("rk.calm"),
       c: p.oiChange === undefined ? COLORS.dim : p.oiChange > 0.05 ? COLORS.amber : COLORS.cyan,
     },
     {
-      n: "Дисбаланс стакана",
+      n: t("fc.risk3"),
       v: p.imbalance !== undefined ? `${p.imbalance >= 0 ? "+" : ""}${(p.imbalance * 100).toFixed(0)}%` : "—",
-      s: p.imbalance === undefined ? "нет данных" : p.imbalance > 0.25 ? "стенка байеров" : p.imbalance < -0.25 ? "давление селлеров" : "равновесие",
+      s: p.imbalance === undefined ? noData : p.imbalance > 0.25 ? t("rk.bidWall") : p.imbalance < -0.25 ? t("rk.askPressure") : t("rk.balanced"),
       c: p.imbalance === undefined ? COLORS.dim : p.imbalance > 0.25 ? COLORS.bull : p.imbalance < -0.25 ? COLORS.bear : COLORS.cyan,
     },
     {
-      n: "24ч изменение",
+      n: t("fc.risk4"),
       v: p.rsiChg !== undefined ? fmtPct(p.rsiChg / 100) : "—",
-      s: "импульс суток",
+      s: t("rk.momentum"),
       c: p.rsiChg === undefined ? COLORS.dim : p.rsiChg >= 0 ? COLORS.bull : COLORS.bear,
     },
     {
-      n: "Fear & Greed",
+      n: t("fc.risk5"),
       v: p.fng !== undefined ? String(p.fng) : "—",
-      s: p.fng === undefined ? "нет данных" : p.fng < 25 ? "страх — возможно дно" : p.fng > 75 ? "жадность — осторожно" : "нейтрально",
+      s: p.fng === undefined ? noData : p.fng < 25 ? t("rk.fearBottom") : p.fng > 75 ? t("rk.greedCaution") : t("rk.neutral"),
       c: p.fng === undefined ? COLORS.dim : p.fng < 25 ? COLORS.cyan : p.fng > 75 ? COLORS.bear : COLORS.amber,
     },
   ];

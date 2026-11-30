@@ -1,36 +1,36 @@
 "use client";
 
-// AI ENGINE — место для ТВОЕГО AI-кода (задача 4).
+// AI ENGINE — the place for YOUR AI code (task 4).
 //
-// Контракт и готовый промт: docs/AI_DATA.md → раздел «Промт для модели».
-// Материал для анализа (что уже лежит в базе и приходит на вход): туда же, раздел «Формат данных».
+// Contract and ready-made prompt: docs/AI_DATA.md → “Model prompt” section.
+// Analysis material (what already sits in the DB and comes in): same file, “Data format” section.
 //
-// Замени ТЕЛО функции runAI на свой вызов (fetch к своей модели / локальному
-// процессу / LLM API). Пока кода нет — возвращаем null, и окно AI честно
-// показывает «движок не подключён».
+// Replace the BODY of runAI with your own call (fetch to your model / a local
+// process / an LLM API). While there is no code — we return null, and the AI
+// window honestly shows “engine not connected”.
 
 export type AiInput = {
   symbol: string;
   ts: number;
   price: number | null;
-  /** прогноз (ансамбль) */
+  /** forecast (ensemble) */
   probUp: number;
   probDown: number;
   probFlat: number;
   confidence: number;
   horizonDays: number;
-  /** индикаторы */
+  /** indicators */
   rsi: number | null;
   volAnn: number | null;
   fng: number | null;
   imbalance: number | null;
   funding: number | null;
   oiChange: number | null;
-  /** топ-аналоги истории */
+  /** top historical analogs */
   analogs: { label: string; sim: number; r7d: number }[];
-  /** накопленная база */
+  /** accumulated database */
   base: { hourly: number; daily: number; monthly: number; fullDays: number };
-  /** последние бэктест-метрики */
+  /** latest backtest metrics */
   hitRate: number | null;
   baseline: number | null;
 };
@@ -39,14 +39,14 @@ export type AiVerdict = {
   verdict: "UP" | "DOWN" | "FLAT";
   /** 0..100 */
   confidence: number;
-  /** 1–2 предложения, только из входных чисел */
+  /** 1–2 sentences, only from the input numbers */
   summary: string;
   tags: string[];
 };
 
-/** Подключение модели сюда. null = AI не подключён. */
+/** Model hookup goes here. null = AI not connected. */
 export function runAI(input: AiInput): AiVerdict | null {
   void input;
-  // TODO(user): подключить свой AI-код. Промт — в docs/AI_DATA.md.
+  // TODO(user): plug in your own AI code. Prompt — in docs/AI_DATA.md.
   return null;
 }

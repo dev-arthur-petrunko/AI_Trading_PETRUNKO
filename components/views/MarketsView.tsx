@@ -9,14 +9,16 @@ import { TradingViewWidget } from "@/components/TradingViewWidget";
 import { fmtPrice, fmtPct, fmtCompact } from "@/lib/format";
 import { SYMBOLS } from "@/lib/store";
 
-/** РЫНКИ: our candle chart + official TradingView widget + full market table. */
+const MK_COLS: readonly string[] = ["mk.col.n", "mk.col.sym", "mk.col.price", "mk.col.chg", "mk.col.high", "mk.col.low", "mk.col.vol", "mk.col.src"];
+
+/** MARKETS: our candle chart + official TradingView widget + full market table. */
 export function MarketsView() {
   const { symbol, setSymbol, stats, rank, t } = useStore();
   const pills = rank.length ? rank.map((r) => r.id) : SYMBOLS;
 
   return (
     <div className="mk">
-      <Panel title={`Свечи ${symbol} · Live`} icon="▮" delay={80} className="mk-chart" flush>
+      <Panel title={t("mk.own", symbol)} icon="▮" delay={80} className="mk-chart" flush>
         <div style={{ padding: "calc(var(--u) * 8)", height: "100%" }}>
           <LiveCandles />
         </div>
@@ -26,14 +28,16 @@ export function MarketsView() {
         <TradingViewWidget symbol={`BINANCE:${symbol}USDT`} />
       </Panel>
 
-      <Panel title="Order Book" icon="⇅" delay={240} className="mk-ob">
+      <Panel title={t("p.book")} icon="⇅" delay={240} className="mk-ob">
         <OrderBook />
       </Panel>
 
       <Panel title={t("mk.table")} icon="▦" delay={320} className="mk-table" flush>
         <div className="mkt scroll-thin">
           <div className="h mono">
-            <span>#</span><span>МОНЕТА</span><span>ЦЕНА</span><span>24Ч</span><span>HIGH</span><span>LOW</span><span>ОБЪЁМ</span><span>ИСТОЧНИК</span>
+            {MK_COLS.map((c) => (
+              <span key={c}>{t(c as any) as unknown as string}</span>
+            ))}
           </div>
           {pills.map((id, i) => {
             const s = stats[id];

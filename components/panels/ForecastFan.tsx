@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Style } from "@/components/Style";
 import { useStore, apiGet } from "@/lib/store";
 import { COLORS, fmtPct } from "@/lib/format";
+import { langLocale } from "@/lib/i18n";
 
 type FanResp = {
   symbol: string;
@@ -26,23 +27,23 @@ type FanResp = {
 };
 
 const HZ = [
-  { id: "d1", label: "24Ч", long: "24 часа" },
-  { id: "d7", label: "7Д", long: "7 дней" },
-  { id: "d30", label: "30Д", long: "30 дней" },
+  { id: "d1", key: "fc.h24" as const, short: "fc.h24s" as const },
+  { id: "d7", key: "fc.d7" as const, short: "fc.d7s" as const },
+  { id: "d30", key: "fc.d30" as const, short: "fc.d30s" as const },
 ] as const;
 
 type HZId = (typeof HZ)[number]["id"];
 
 /**
- * FORECAST FAN — «куда разлетаются 50 аналогов»:
- *  • полосы: тёмно-циановая 90% и янтарная 50% (квантили имплицированного распределения),
- *  • нити: каждая нить = один исторический аналог (зелёный вырос / красный упал),
- *  • медиана — яркая линия + цель (пунктир до конца горизонта),
- *  • подписи в HTML-оверлее (не растягиваются в узкой панели),
- *  • легенда и вероятности — текстом, чтобы читалось без расшифровки.
+ * FORECAST FAN — “where the 50 analogs spread”:
+ *  • bands: dark-cyan 90% and amber 50% (quantiles of the implied distribution),
+ *  • threads: each thread = one historical analog (green rose / red fell),
+ *  • median — a bright line + target (dashed to the end of the horizon),
+ *  • labels in an HTML overlay (they don’t stretch in a narrow panel),
+ *  • legend and probabilities as text, readable without decoding.
  */
 export function ForecastFan() {
-  const { symbol, swapKey, forecast, reduced } = useStore();
+  const { symbol, swapKey, forecast, reduced, t, lang } = useStore();
   const [data, setData] = useState<FanResp | null>(null);
   const [hz, setHz] = useState<HZId>("d7");
   const [drift, setDrift] = useState(0);
@@ -75,10 +76,11 @@ export function ForecastFan() {
 
   const geo = useMemo(() => buildFan(data, hz, drift), [data, hz, drift]);
 
-  if (!data) return <div className="fan-empty mono">расчёт веера…</div>;
+  if (!data) return <div className="fan-empty mono">{t("fc.fanWait")}</div>;
 
   const q = data.implied[hz];
   const med = data.median[hz];
+  const hzLong = t(HZ.find((h) => h.id === hz)!.key);
   const pct = (v: number) => fmtPct(v, 1);
   const yPct = (y: number) => `${(y / 170) * 100}%`;
 
@@ -86,16 +88,16 @@ export function ForecastFan() {
     <div className="fan">
       <div className="fan-bar">
         <span className="fan-title mono">
-          КУДА РАЗЛЕТИТСЯ {data.analogs.length} АНАЛОГОВ ЗА {HZ.find((h) => h.id === hz)?.long}
+          {t("fc.fanWhere", { n: data.analogs.length, h: hzLong })}
         </span>
         <span className="grow" />
         <span className="probs mono">
           <b className="bull">↑{data.probUp * 100 | 0}%</b>
-          <i>рост</i>
+          <i>{t("fc.dirUp")}</i>
           <b className="dim">→{data.probFlat * 100 | 0}%</b>
-          <i>флэт</i>
+          <i>{t("fc.dirFlat")}</i>
           <b className="bear">↓{data.probDown * 100 | 0}%</b>
-          <i>падение</i>
+          <i>{t("fc.dirDown")}</i>
         </span>
       </div>
 
@@ -128,29 +130,29 @@ export function ForecastFan() {
           <span className="lbl-zero mono" style={{ top: yPct(geo.y0) }}>0%</span>
           <div className="lbl-ends mono">
             <span className="cy" style={{ top: yPct(geo.endP90) }}>90% {pct(q.p90)}</span>
-            <span className="med" style={{ top: yPct(geo.endMedian) }}>медиана {pct(med)}</span>
+            <span className="med" style={{ top: yPct(geo.endMedian) }}>{t("common.median")} {pct(med)}</span>
             <span className="cy" style={{ top: yPct(geo.endP10) }}>10% {pct(q.p10)}</span>
           </div>
         </div>
 
         <div className="fan-legend mono" data-prio="3">
-          <span><i className="sw" style={{ background: COLORS.ink }} />медиана</span>
-          <span><i className="sw" style={{ background: "rgba(255,176,32,0.55)" }} />ядро 50%</span>
-          <span><i className="sw" style={{ background: "rgba(45,212,255,0.5)" }} />диапазон 90%</span>
-          <span><i className="sw" style={{ background: COLORS.bull }} />нить ↑ аналог вырос</span>
-          <span><i className="sw" style={{ background: COLORS.bear }} />↓ упал</span>
+          <span><i className="sw" style={{ background: COLORS.ink }} />{t("common.median")}</span>
+          <span><i className="sw" style={{ background: "rgba(255,176,32,0.55)" }} />{t("common.core50")}</span>
+          <span><i className="sw" style={{ background: "rgba(45,212,255,0.5)" }} />{t("common.range90")}</span>
+          <span><i className="sw" style={{ background: COLORS.bull }} />{t("common.threatUp")}</span>
+          <span><i className="sw" style={{ background: COLORS.bear }} />{t("common.threatDn")}</span>
         </div>
       </div>
 
       <div className="fan-chips">
         {HZ.map((h) => (
-          <button key={h.id} className={`hz ${hz === h.id ? "on" : ""}`} onClick={() => setHz(h.id)} title={h.long}>
-            {h.label}
+          <button key={h.id} className={`hz ${hz === h.id ? "on" : ""}`} onClick={() => setHz(h.id)} title={t(h.key)}>
+            {t(h.short)}
           </button>
         ))}
         <span className="grow" />
         <span className="fan-note mono dim" data-prio="2">
-          медиана {pct(med)} · ядро 50% [{pct(q.p50)}] · обновлено {new Date(data.computedAt).toLocaleTimeString("ru-RU")}
+          {t("common.median")} {pct(med)} · {t("common.core50")} [{pct(q.p50)}] · {t("common.update")} {new Date(data.computedAt).toLocaleTimeString(langLocale[lang])}
         </span>
       </div>
 

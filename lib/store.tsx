@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { API, WS_URL, apiGet } from "./api";
-import { makeT, type Lang } from "./i18n";
+import { makeT, langLocale, type Lang } from "./i18n";
+import { setLocale } from "./format";
 import type {
   Stats,
   StatsRow,
@@ -51,7 +52,7 @@ export type Store = {
   intro: boolean;
   setIntro: (v: boolean) => void;
 
-  // i18n: ru (default) / en / uk — t() отдаёт переведённую строку по ключу
+  // i18n: uk (default) / en — t() returns the translated string for a key
   lang: Lang;
   setLang: (l: Lang) => void;
   t: ReturnType<typeof makeT>;
@@ -94,15 +95,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [reduced, setReduced] = useState(false);
   const [intro, setIntro] = useState(true);
 
-  // язык: по умолчанию русский; выбранное значение запоминаем в localStorage
-  const [lang, setLangRaw] = useState<Lang>("ru");
+  // language: default Ukrainian; the chosen value is remembered in localStorage
+  const [lang, setLangRaw] = useState<Lang>("uk");
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("pt.lang");
-      if (saved === "en" || saved === "uk" || saved === "ru") setLangRaw(saved);
+      if (saved === "en" || saved === "uk") setLangRaw(saved);
     } catch {}
   }, []);
   const setLang = useCallback((l: Lang) => {
+    setLocale(langLocale[l]); // dates must follow the new language on this very render
     setLangRaw(l);
     try {
       window.localStorage.setItem("pt.lang", l);

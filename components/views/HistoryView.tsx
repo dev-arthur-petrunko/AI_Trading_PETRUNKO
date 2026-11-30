@@ -15,7 +15,7 @@ import { Panel } from "@/components/Panel";
 import { COLORS, fmtCompact, fmtDate } from "@/lib/format";
 import type { Candle } from "@/lib/types";
 
-/** ИСТОРИЯ: deep history chart (1h / 1d / full span incl. CoinGecko fallback). */
+/** HISTORY: deep history chart (1h / 1d / full span incl. CoinGecko fallback). */
 export function HistoryView() {
   const { symbol, swapKey, t } = useStore();
   const holder = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export function HistoryView() {
   return (
     <div className="hs">
       <Panel
-        title={`История ${symbol} · ${meta.tf === "deep" ? "полный период (биржа + CoinGecko)" : meta.tf + " свечи"}`}
+        title={t("hs.title", symbol, meta.tf === "deep" ? t("hs.deep") : `${meta.tf} ${t("p.candles")}`)}
         icon="⌸"
         delay={80}
         className="hs-main"
@@ -94,7 +94,7 @@ export function HistoryView() {
           <div className="modes">
             {(["1h", "1d", "deep"] as const).map((m) => (
               <button key={m} className={`mbtn ${mode === m ? "on" : ""}`} onClick={() => setMode(m)}>
-                {m === "1h" ? "1Ч" : m === "1d" ? "1Д" : "ВСЯ"}
+                {m === "1h" ? t("hs.m1h") : m === "1d" ? t("hs.m1d") : t("hs.mAll")}
               </button>
             ))}
           </div>
@@ -105,15 +105,14 @@ export function HistoryView() {
 
       <Panel title={t("hs.stats")} icon="∑" delay={160} className="hs-stat">
         <div className="st mono">
-          <Row k="Свечей" v={meta.count.toLocaleString("en-US")} />
-          <Row k="Начало" v={meta.from ? fmtDate(meta.from) : "—"} />
-          <Row k="Конец" v={meta.to ? fmtDate(meta.to) : "—"} />
-          <Row k="Таймфрейм" v={meta.tf} />
-          <Row k="Суммарный объём" v={meta.vol ? fmtCompact(meta.vol) : "—"} />
+          <Row k={t("hs.rows")} v={meta.count.toLocaleString("en-US")} />
+          <Row k={t("hs.from")} v={meta.from ? fmtDate(meta.from) : "—"} />
+          <Row k={t("hs.to")} v={meta.to ? fmtDate(meta.to) : "—"} />
+          <Row k={t("hs.tf")} v={meta.tf} />
+          <Row k={t("hs.vol")} v={meta.vol ? fmtCompact(meta.vol) : "—"} />
         </div>
         <p className="cap mono dim">
-          Источник истории: Binance / Bybit REST (пагинация по 1000 свечей). Если у биржи данных мало —
-          глубжё берём из CoinGecko (дневные свечи, без ключа). TradingView не парсится: его данные не используются.
+          {t("hs.note")}
         </p>
       </Panel>
 

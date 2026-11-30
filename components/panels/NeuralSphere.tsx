@@ -8,18 +8,19 @@ import type { ForecastBrief, Analog } from "@/lib/types";
 import { fmtPct } from "@/lib/format";
 
 /**
- * NEURAL SPHERE (Three.js) — как на референсе: плотный «проволочный» шар.
- *  - сфера из ~6500 точек (золотое спиральное распределение + джиттер),
- *  - переплетённые нити: каждая точка связана с соседями по спирали и длинными
- *    хордами (i+41 / i+233) → свитый клубок нитей: сверху бело-циановое свечение,
- *    снизу тёплое янтарное (как на картинке);
- *  - точки-аналоги (50) — семантика: 🟢 выросли тянутся к северному полюсу (UP),
- *    🔴 упали — к южному (DOWN), спицы от ядра яркостью = схожесть;
- *  - ядро пульсирует ~1 Гц, цвет/яркость от вероятности и уверенности;
- *  - кольца-гироскоп, частицы на сделках, параллакс мыши, тултипы аналогов;
- *  - ядро ПУБЛИКУЕТ показания наружу: событие `aps-out` → панель AI Metrics
- *    вспыхивает, агент запускает пакет по кабелю в окно метрик;
- *  - eco / prefers-reduced-motion → упрощённый режим.
+ * NEURAL SPHERE (Three.js) — a dark volume with a thin glowing net (spec v3 §B1):
+ *  - N=2200 points (golden spiral) + GEODESIC NET: every point connects to the
+ *    3 nearest on the sphere → globe graticule, no long “hedgehog” chords;
+ *  - additive lines, depth fade in the shader:
+ *    alpha *= 0.35 + 0.65·facing (the back half is dimmer → volume);
+ *  - fresnel rim: the contour glows brighter than the centre;
+ *  - dark fill #06101c (0.85) inside — the sphere reads as a body, not lines;
+ *  - colour by latitude through HSL: top #2DD4FF, bottom #FFB020, equator #0B2540;
+ *  - analog nodes (≤50): pulse, bigger the more similar; sparks (30) run along the
+ *    net edges; top-3 callouts (Dec 2024 · 68% · +2.3%);
+ *  - the core in the centre is ALWAYS visible (depthTest: false), colour by direction;
+ *  - core PUBLISHES readings out: event `aps-out` → AI Metrics;
+ *  - eco / prefers-reduced-motion → simplified mode.
  */
 
 type Api = {
@@ -33,9 +34,9 @@ const DIR_DOWN = new THREE.Color("#FF3B5C");
 const DIR_FLAT = new THREE.Color("#2DD4FF");
 const AMBER = new THREE.Color("#FFB020");
 
-/** Насечки гимбала: каждые 5°, длинные каждые 30° (Exercise §C1).
- *  Округление до 0.01 — Math.cos даёт разный последний бит в Node и в браузере,
- *  из-за чего гидрация ругалась на несовпадение x1="…4727" vs "…473". */
+/** Gimbal notches: every 5°, long ones every 30°.
+ *  Rounding to 0.01 — Math.cos yields a different last bit in Node vs the browser,
+ *  which made React hydration complain about x1 mismatch and remount the page. */
 const R2 = (n: number) => Math.round(n * 100) / 100;
 const DIAL_TICKS = Array.from({ length: 72 }, (_, i) => {
   const a = (i * 5 * Math.PI) / 180;
@@ -82,14 +83,37 @@ function dirOf(a: Analog | null | undefined, f: ForecastBrief | null): "up" | "d
   return r > 0 ? "up" : "down";
 }
 
+/** Colour by latitude through HSL (the wheel), not an RGB mix (spec §B1): no beige-grey.
+ *  t: 0 — bottom (amber), 0.5 — equator (dark blue), 1 — top (cyan). */
+const latColor = (() => {
+  const c = new THREE.Color();
+  return (t: number): THREE.Color => {
+    let h: number, s: number, l: number;
+    if (t < 0.5) {
+      const k = t * 2;
+      h = (36 + (213 - 36) * k) / 360; // amber → dark blue through the wheel
+      s = 1 + (0.74 - 1) * k;
+      l = 0.56 + (0.14 - 0.56) * k;
+    } else {
+      const k = (t - 0.5) * 2;
+      h = (213 + (195 - 213) * k) / 360; // dark blue → cyan
+      s = 0.74 + (1 - 0.74) * k;
+      l = 0.14 + (0.58 - 0.14) * k;
+    }
+    c.setHSL(h, s, l);
+    return c;
+  };
+})();
+
 export function NeuralSphere() {
   const mountRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
+  const calloutRefs = useRef<(HTMLDivElement | null)[]>([null, null, null]);
   const apiRef = useRef<Api | null>(null);
   const fRef = useRef<ForecastBrief | null>(null);
   const lastEventId = useRef(0);
 
-  const { forecast, events, eco, reduced, symbol, swapKey } = useStore();
+  const { forecast, events, eco, reduced, symbol, swapKey, t } = useStore();
   const simple = eco || reduced;
 
   // ---- scene lifecycle ----------------------------------------------------
@@ -119,8 +143,8 @@ export function NeuralSphere() {
     const tex = glowTexture();
     const disposables: { dispose: () => void }[] = [];
 
-    // ---------- woven wire ball (reference-style) ----------
-    const N = simple ? 1500 : 4600;
+    // ---------- geodesic net (spec §B1: 3 nearest neighbours, no hedgehog chords) ----------
+    const N = simple ? 1400 : 2200;
     const GA = Math.PI * (3 - Math.sqrt(5));
 
     const pPos = new Float32Array(N * 3);
@@ -129,73 +153,210 @@ export function NeuralSphere() {
       const y = 1 - (i / (N - 1)) * 2; // golden spiral
       const rr = Math.sqrt(Math.max(0, 1 - y * y));
       const th = GA * i;
-      const rad = 1.0 + (Math.random() - 0.5) * 0.05;
+      const rad = 1.0 + (Math.random() - 0.5) * 0.03;
       const x = Math.cos(th) * rr * rad;
       const z = Math.sin(th) * rr * rad;
       pPos[i * 3] = x;
       pPos[i * 3 + 1] = y * rad;
       pPos[i * 3 + 2] = z;
-      // Dark ball with glowing poles (as on the reference): the equator stays
-      // dim, only the top (cyan) and bottom (amber) bloom. Normal blending below
-      // so overlapping lines can never sum to solid white.
-      const t = (y + 1) / 2; // 0 = bottom … 1 = top
-      const polar = Math.abs(t - 0.5) * 2; // 0 at equator → 1 at poles
-      const intensity = (0.5 + 0.6 * polar) * (0.68 + Math.random() * 0.32);
-      pCol[i * 3] = (1.0 + (0.17 - 1.0) * t) * intensity; // R: amber → cyan
-      pCol[i * 3 + 1] = (0.55 + (0.83 - 0.55) * t) * intensity;
-      pCol[i * 3 + 2] = (0.12 + (1.0 - 0.12) * t) * intensity;
+      // colour by latitude HSL: bottom amber → equator dark blue → top cyan,
+      // slight brightness scatter, no “white porridge” (Normal is not needed — additive below)
+      const t = (y + 1) / 2;
+      const c = latColor(t);
+      const intensity = (0.55 + 0.45 * Math.abs(t - 0.5) * 2) * (0.72 + Math.random() * 0.28);
+      pCol[i * 3] = c.r * intensity;
+      pCol[i * 3 + 1] = c.g * intensity;
+      pCol[i * 3 + 2] = c.b * intensity;
     }
 
-    // threads: spiral neighbours (tight wind) + a few long chords (tangle).
-    // Too many long chords (i+233) merge into a solid haze — keep the ball readable.
-    const pairs: number[] = [];
+    // 3 nearest neighbours of each point → geodesic net edges (globe graticule)
+    const K = 3;
+    const seenEdge = new Set<number>();
+    const edgePairs: number[] = [];
+    const nb = new Int32Array(K);
+    const nd = new Float64Array(K).fill(Infinity);
     for (let i = 0; i < N; i++) {
-      pairs.push(i, (i + 1) % N);
-      if (i % 4 === 0) pairs.push(i, (i + 41) % N);
-      if (i % 47 === 0) pairs.push(i, (i + 233) % N);
+      nb.fill(-1);
+      nd.fill(Infinity);
+      const ix = pPos[i * 3], iy = pPos[i * 3 + 1], iz = pPos[i * 3 + 2];
+      for (let j = 0; j < N; j++) {
+        if (i === j) continue;
+        const dx = ix - pPos[j * 3], dy = iy - pPos[j * 3 + 1], dz = iz - pPos[j * 3 + 2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= nd[K - 1]) continue;
+        let k = K - 1;
+        while (k > 0 && d2 < nd[k - 1]) { nd[k] = nd[k - 1]; nb[k] = nb[k - 1]; k--; }
+        nd[k] = d2;
+        nb[k] = j;
+      }
+      for (let k = 0; k < K; k++) {
+        const j = nb[k];
+        if (j < 0) continue;
+        const key = i < j ? i * 100000 + j : j * 100000 + i;
+        if (seenEdge.has(key)) continue;
+        seenEdge.add(key);
+        edgePairs.push(i, j);
+      }
     }
-    const wireGeo = new THREE.BufferGeometry();
-    wireGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    wireGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
-    const wireIdx = new Uint32Array(pairs);
-    wireGeo.setIndex(new THREE.BufferAttribute(wireIdx, 1));
-    const wireMat = new THREE.LineBasicMaterial({
-      vertexColors: true,
+    const edgeCount = edgePairs.length / 2;
+
+    const wirePos = new Float32Array(edgePairs.length * 3);
+    const wireCol = new Float32Array(edgePairs.length * 3);
+    for (let e = 0; e < edgeCount; e++) {
+      const a = edgePairs[e * 2], b = edgePairs[e * 2 + 1];
+      for (let v = 0; v < 2; v++) {
+        const s = (v === 0 ? a : b) * 3;
+        const d = (e * 2 + v) * 3;
+        wirePos[d] = pPos[s]; wirePos[d + 1] = pPos[s + 1]; wirePos[d + 2] = pPos[s + 2];
+        wireCol[d] = pCol[s]; wireCol[d + 1] = pCol[s + 1]; wireCol[d + 2] = pCol[s + 2];
+      }
+    }
+
+    // lines: AdditiveBlending + depth fade in the shader (spec §B1):
+    // alpha *= 0.35 + 0.65·facing — the back half is dimmer, reads as volume
+    const wireUniforms = { uOpacity: { value: 0 } };
+    const wireMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.7,
-      blending: THREE.NormalBlending,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: wireUniforms,
+      vertexShader: `
+        attribute vec3 aColor;
+        varying vec3 vColor;
+        varying float vFacing;
+        void main() {
+          vColor = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 n = normalize(normalMatrix * normalize(position));
+          vec3 v = normalize(-mv.xyz);
+          vFacing = max(dot(n, v), 0.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vFacing;
+        void main() {
+          float a = uOpacity * (0.35 + 0.65 * vFacing);
+          gl_FragColor = vec4(vColor, a);
+        }
+      `,
     });
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute("position", new THREE.BufferAttribute(wirePos, 3));
+    wireGeo.setAttribute("aColor", new THREE.BufferAttribute(wireCol, 3));
     const wire = new THREE.LineSegments(wireGeo, wireMat);
+    wire.renderOrder = 0;
     spin.add(wire);
     disposables.push(wireGeo, wireMat);
 
+    // dark fill inside — the sphere reads as a volumetric body, not a set of lines
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color("#06101c"),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    const fillBall = new THREE.Mesh(new THREE.SphereGeometry(0.985, 48, 32), fillMat);
+    fillBall.renderOrder = -2;
+    spin.add(fillBall);
+    disposables.push(fillBall.geometry, fillMat);
+
+    // fresnel rim: thin glow along the contour (edge brighter than centre)
+    const rimUniforms = { uOpacity: { value: 0 }, uColor: { value: new THREE.Color("#2DD4FF") } };
+    const rimMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      uniforms: rimUniforms,
+      vertexShader: `
+        varying float vFacing;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 n = normalize(normalMatrix * normal);
+          vec3 v = normalize(-mv.xyz);
+          vFacing = max(dot(n, v), 0.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        uniform vec3 uColor;
+        varying float vFacing;
+        void main() {
+          float rim = pow(1.0 - vFacing, 3.0);
+          gl_FragColor = vec4(uColor, rim * uOpacity);
+        }
+      `,
+    });
+    const rim = new THREE.Mesh(new THREE.SphereGeometry(1.06, 48, 32), rimMat);
+    rim.renderOrder = -1;
+    spin.add(rim);
+    disposables.push(rim.geometry, rimMat);
+
+    // small vertex points for the net (dimmed, additive)
     const ptsGeo = new THREE.BufferGeometry();
     ptsGeo.setAttribute("position", new THREE.BufferAttribute(pPos.slice(), 3));
-    ptsGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+    ptsGeo.setAttribute("color", new THREE.BufferAttribute(pCol.slice(), 3));
     const ptsMat = new THREE.PointsMaterial({
-      size: simple ? 0.022 : 0.016,
+      size: simple ? 0.02 : 0.014,
       map: tex,
       transparent: true,
       depthWrite: false,
-      blending: THREE.NormalBlending,
+      blending: THREE.AdditiveBlending,
       vertexColors: true,
       opacity: 0,
       sizeAttenuation: true,
     });
     const pts = new THREE.Points(ptsGeo, ptsMat);
+    pts.renderOrder = 1;
     spin.add(pts);
     disposables.push(ptsGeo, ptsMat);
 
-    // ---------- core ----------
+    // sparks running along the net edges (30; off in ECO)
+    const SP = simple ? 0 : 30;
+    let sparkPts: THREE.Points | null = null;
+    const sparkPos = SP ? new Float32Array(SP * 3) : null;
+    const sparkEdge = new Int32Array(SP);
+    const sparkT = new Float32Array(SP);
+    const sparkSpd = new Float32Array(SP);
+    if (SP && sparkPos) {
+      for (let i = 0; i < SP; i++) {
+        sparkEdge[i] = Math.floor(Math.random() * edgeCount);
+        sparkT[i] = Math.random();
+        sparkSpd[i] = 0.7 + Math.random() * 0.9; // fraction of an edge per second
+      }
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+      const sm = new THREE.PointsMaterial({
+        size: 0.032,
+        map: tex,
+        color: 0x9beeff,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+      });
+      sparkPts = new THREE.Points(sg, sm);
+      sparkPts.renderOrder = 4;
+      spin.add(sparkPts);
+      disposables.push(sg, sm);
+    }
+
+    // ---------- core: ALWAYS visible (depthTest: false → drawn on top) ----------
     const coreMat = new THREE.MeshBasicMaterial({
       color: DIR_FLAT.clone(),
       transparent: true,
       opacity: 0.5,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
     });
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 24), coreMat);
+    core.renderOrder = 8;
     spin.add(core);
     disposables.push(core.geometry, coreMat);
 
@@ -206,9 +367,11 @@ export function NeuralSphere() {
       opacity: 0.8,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
     });
     const glow = new THREE.Sprite(glowMat);
     glow.scale.setScalar(0.7);
+    glow.renderOrder = 8;
     spin.add(glow);
     disposables.push(glowMat);
 
@@ -251,38 +414,87 @@ export function NeuralSphere() {
       (g as any).__speed = s.speed;
     }
 
-    // ---------- analog points + spokes (rebuilt on forecast) ----------
+    // ---------- analog NODES + spokes + callouts (rebuilt on forecast) ----------
     let analogObj: THREE.Points | null = null;
     let spokeObj: THREE.LineSegments | null = null;
     let chordObj: THREE.LineSegments | null = null;
+    let calloutObj: THREE.LineSegments | null = null;
+    type Callout = { el: HTMLDivElement | null; pos: THREE.Vector3; color: THREE.Color; text: string };
+    let callouts: Callout[] = [];
 
     const disposeAnalog = () => {
-      for (const o of [analogObj, spokeObj, chordObj]) {
+      for (const o of [analogObj, spokeObj, chordObj, calloutObj]) {
         if (!o) continue;
         spin.remove(o);
         o.geometry.dispose();
         (o.material as THREE.Material).dispose();
       }
-      analogObj = spokeObj = chordObj = null;
+      analogObj = spokeObj = chordObj = calloutObj = null;
+      for (const c of callouts) if (c.el) { c.el.style.opacity = "0"; }
+      callouts = [];
     };
 
     let coreColorTarget = DIR_FLAT.clone();
     let glowTarget = 0.8;
     let coreOpacityTarget = 0.5;
 
+    // uniform for analog nodes (pulse, point size in pixels)
+    const nodeUniforms = {
+      uTime: { value: 0 },
+      uPulse: { value: simple ? 0 : 1 },
+      uOpacity: { value: 0 },
+      uScale: { value: 1 },
+      uMap: { value: tex },
+    };
+    const nodeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: nodeUniforms,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPulse;
+        uniform float uScale;
+        varying vec3 vColor;
+        void main() {
+          vColor = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float pulse = 1.0 + uPulse * 0.3 * sin(uTime * 2.4 + aPhase);
+          gl_PointSize = aSize * pulse * uScale / max(0.1, -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uOpacity;
+        varying vec3 vColor;
+        void main() {
+          vec4 t = texture2D(uMap, gl_PointCoord);
+          gl_FragColor = vec4(vColor, t.a * uOpacity);
+        }
+      `,
+    });
+
     const buildAnalogs = (f: ForecastBrief | null) => {
       disposeAnalog();
       const list = ((f?.analogs ?? []) as Analog[]).slice(0, 50);
       if (!list.length) return;
 
-      const pos = new Float32Array(list.length * 3);
-      const col = new Float32Array(list.length * 3);
+      const count = list.length;
+      const pos = new Float32Array(count * 3);
+      const ncol = new Float32Array(count * 3);
+      const nsize = new Float32Array(count);
+      const nphase = new Float32Array(count);
       const linePts: number[] = [];
       const lineCol: number[] = [];
+      const nodeDirs: THREE.Vector3[] = [];
 
       list.forEach((a, i) => {
         const dir = dirOf(a, f);
-        const base = Math.acos(1 - (2 * (i + 0.5)) / list.length);
+        const base = Math.acos(1 - (2 * (i + 0.5)) / count);
         const theta = Math.PI * (1 + Math.sqrt(5)) * i;
         const v = new THREE.Vector3(
           Math.sin(base) * Math.cos(theta),
@@ -295,11 +507,16 @@ export function NeuralSphere() {
         pos[i * 3] = v.x;
         pos[i * 3 + 1] = v.y;
         pos[i * 3 + 2] = v.z;
+        nodeDirs.push(v.clone().normalize());
+
         const c = dir === "up" ? DIR_UP : dir === "down" ? DIR_DOWN : DIR_FLAT;
         const boost = 0.55 + a.sim * 0.45;
-        col[i * 3] = c.r * boost;
-        col[i * 3 + 1] = c.g * boost;
-        col[i * 3 + 2] = c.b * boost;
+        ncol[i * 3] = c.r * boost;
+        ncol[i * 3 + 1] = c.g * boost;
+        ncol[i * 3 + 2] = c.b * boost;
+        // the node is BIGGER the more similar the analog (spec §B1)
+        nsize[i] = 0.032 + a.sim * 0.05;
+        nphase[i] = Math.random() * Math.PI * 2;
 
         linePts.push(0, 0, 0, v.x, v.y, v.z);
         const dim = 0.12 + a.sim * 0.55;
@@ -308,17 +525,11 @@ export function NeuralSphere() {
 
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const mat = new THREE.PointsMaterial({
-        size: 0.06,
-        map: tex,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexColors: true,
-        sizeAttenuation: true,
-      });
-      analogObj = new THREE.Points(geo, mat);
+      geo.setAttribute("aColor", new THREE.BufferAttribute(ncol, 3));
+      geo.setAttribute("aSize", new THREE.BufferAttribute(nsize, 1));
+      geo.setAttribute("aPhase", new THREE.BufferAttribute(nphase, 1));
+      analogObj = new THREE.Points(geo, nodeMat);
+      analogObj.renderOrder = 3;
       analogObj.userData.analogs = list;
       spin.add(analogObj);
 
@@ -329,17 +540,18 @@ export function NeuralSphere() {
         lgeo,
         new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.NormalBlending, depthWrite: false }),
       );
+      spokeObj.renderOrder = 2;
       spin.add(spokeObj);
 
-      // chords between close-in-time analogs of the same direction
+      // chords: nearest-in-time analogs of the same sign (semantics, not a hedgehog)
       const chords: number[] = [];
       const chordCol: number[] = [];
       let made = 0;
-      for (let i = 0; i < list.length && made < 18; i++) {
+      for (let i = 0; i < count && made < 18; i++) {
         let best = -1;
         let bestD = Infinity;
         const di = dirOf(list[i], f);
-        for (let j = i + 1; j < list.length; j++) {
+        for (let j = i + 1; j < count; j++) {
           if (dirOf(list[j], f) !== di) continue;
           const d = Math.abs(list[j].t - list[i].t);
           if (d < bestD) {
@@ -363,7 +575,50 @@ export function NeuralSphere() {
           cg,
           new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, blending: THREE.NormalBlending, depthWrite: false }),
         );
+        chordObj.renderOrder = 2;
         spin.add(chordObj);
+      }
+
+      // top-3 analog callouts (spec §B1): line outward + HUD label
+      const top3 = list
+        .map((a, i) => ({ a, i }))
+        .sort((x, y) => y.a.sim - x.a.sim)
+        .slice(0, 3);
+      const coPts: number[] = [];
+      const coCol: number[] = [];
+      const co: Callout[] = [];
+      for (const { a, i } of top3) {
+        const dir = dirOf(a, f);
+        const c = (dir === "up" ? DIR_UP : dir === "down" ? DIR_DOWN : DIR_FLAT).clone();
+        const from = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        const to = nodeDirs[i].clone().multiplyScalar(1.52);
+        coPts.push(from.x, from.y, from.z, to.x, to.y, to.z);
+        coCol.push(c.r * 0.5, c.g * 0.5, c.b * 0.5, c.r, c.g, c.b);
+        const r = f!.horizonDays >= 30 ? a.r30d : f!.horizonDays >= 7 ? a.r7d : a.r1d;
+        co.push({
+          el: calloutRefs.current[co.length] ?? null,
+          pos: to,
+          color: c,
+          text: `${a.label} · ${(a.sim * 100) | 0}% · ${fmtPct(r, 1)}`,
+        });
+      }
+      if (coPts.length) {
+        const cog = new THREE.BufferGeometry();
+        cog.setAttribute("position", new THREE.Float32BufferAttribute(coPts, 3));
+        cog.setAttribute("color", new THREE.Float32BufferAttribute(coCol, 3));
+        calloutObj = new THREE.LineSegments(
+          cog,
+          new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+        );
+        calloutObj.renderOrder = 2;
+        spin.add(calloutObj);
+      }
+      callouts = co;
+      for (const c of callouts) {
+        if (!c.el) continue;
+        c.el.textContent = c.text;
+        c.el.style.color = `#${c.color.getHexString()}`;
+        c.el.style.opacity = "0";
       }
     };
 
@@ -401,6 +656,7 @@ export function NeuralSphere() {
         blending: THREE.AdditiveBlending,
       });
       burstPts = new THREE.Points(bg, bm);
+      burstPts.renderOrder = 9;
       scene.add(burstPts);
       disposables.push(bg, bm);
       for (let i = 0; i < P; i++) {
@@ -444,7 +700,7 @@ export function NeuralSphere() {
     // ---------- resize ----------
     const wrap = mount.parentElement as HTMLElement | null;
     const resize = () => {
-      // круг шара (Exercise §C1): D = min(W,H)·0.9 с запасом под подписи UP/DOWN/текст
+      // sphere circle: D = min(W,H)·0.9 with slack for the UP/DOWN/text labels
       if (wrap) {
         const W = wrap.clientWidth || 600;
         const H = wrap.clientHeight || 400;
@@ -456,6 +712,8 @@ export function NeuralSphere() {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      // world point size → physical pixels (device px)
+      nodeUniforms.uScale.value = renderer.domElement.height / (2 * Math.tan((45 * Math.PI) / 360));
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -481,13 +739,15 @@ export function NeuralSphere() {
       );
       burst(); // core flashes when it publishes
     };
+    void publish;
 
     // ---------- loop ----------
     let raf = 0;
     let rotY = 0;
-    let rotX = 0;
     const t0 = performance.now();
     let prev = t0;
+    const tmpV = new THREE.Vector3();
+    const camDir = new THREE.Vector3();
 
     const loop = () => {
       raf = requestAnimationFrame(loop);
@@ -496,22 +756,24 @@ export function NeuralSphere() {
       prev = now;
       const elapsed = (now - t0) / 1000;
 
-      // intro assembly: wire ball "winds up" from a point
+      // intro assembly: net "winds up" from a point
       const introP = simple ? 1 : Math.min(1, elapsed / 1.4);
       const ease = 1 - Math.pow(1 - introP, 3);
-      ptsMat.opacity = 0.85 * ease;
-      wireMat.opacity = 0.7 * ease;
+      ptsMat.opacity = 0.5 * ease;
+      wireUniforms.uOpacity.value = 0.18 * ease;
+      rimUniforms.uOpacity.value = 0.6 * ease;
+      nodeUniforms.uOpacity.value = ease;
+      nodeUniforms.uTime.value = elapsed;
       spin.scale.setScalar(0.06 + 0.94 * ease);
 
-      // autorotation 0.05 rev/s (halved feel in eco)
+      // autorotation 0.05 rev/s
       const speed = (simple ? 0.16 : Math.PI * 2 * 0.05) * dt;
       rotY += speed;
       parallax.rotation.y += ((pointerInside ? ndc.x * 0.45 : 0) - parallax.rotation.y) * 0.05;
       parallax.rotation.x += ((pointerInside ? -ndc.y * 0.3 : 0) - parallax.rotation.x) * 0.05;
       spin.rotation.y = rotY;
-      void rotX;
 
-      // core heartbeat ~1 Hz + colour/brightness easing
+      // core heartbeat ~1 Hz + colour/brightness easing (always on top — depthTest:false)
       const beat = 1 + Math.sin(elapsed * Math.PI * 2) * 0.09;
       core.scale.setScalar(beat * (0.85 + (fRef.current?.confidence ?? 0.3) * 0.5));
       glow.scale.setScalar(glowTarget * beat * (1 + (fRef.current?.confidence ?? 0.3) * 0.3));
@@ -522,6 +784,24 @@ export function NeuralSphere() {
 
       // rings counter-rotate
       for (const g of rings) g.rotation.z += (g as any).__speed * dt;
+
+      // sparks run along the geodesic net edges
+      if (sparkPts && sparkPos) {
+        for (let i = 0; i < SP; i++) {
+          sparkT[i] += dt * sparkSpd[i];
+          if (sparkT[i] >= 1) {
+            sparkT[i] = 0;
+            sparkEdge[i] = Math.floor(Math.random() * edgeCount);
+          }
+          const e = sparkEdge[i];
+          const a = edgePairs[e * 2] * 3, b = edgePairs[e * 2 + 1] * 3;
+          const k = sparkT[i];
+          sparkPos[i * 3] = pPos[a] + (pPos[b] - pPos[a]) * k;
+          sparkPos[i * 3 + 1] = pPos[a + 1] + (pPos[b + 1] - pPos[a + 1]) * k;
+          sparkPos[i * 3 + 2] = pPos[a + 2] + (pPos[b + 2] - pPos[a + 2]) * k;
+        }
+        (sparkPts.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+      }
 
       // burst particles fly to the core
       if (burstPts) {
@@ -545,7 +825,7 @@ export function NeuralSphere() {
         }
       }
 
-      // hover tooltip on analog points
+      // hover tooltip on analog nodes
       if (pointerInside && analogObj && tipRef.current) {
         ray.setFromCamera(ndc, camera);
         const hits = ray.intersectObject(analogObj, false);
@@ -554,11 +834,11 @@ export function NeuralSphere() {
           const a = (analogObj.userData.analogs as Analog[])[i];
           const f = fRef.current;
           if (a && f) {
-            const h = f.horizonDays;
-            const r = h >= 30 ? a.r30d : h >= 7 ? a.r7d : a.r1d;
+            const hh = f.horizonDays;
+            const r = hh >= 30 ? a.r30d : hh >= 7 ? a.r7d : a.r1d;
             tipRef.current.innerHTML =
-              `<b>${a.label}</b><br/>схожесть ${(a.sim * 100).toFixed(0)}%<br/>` +
-              `через ${h} дн: <span style="color:${r >= 0 ? "#19F58A" : "#FF3B5C"}">${fmtPct(r, 1)}</span>`;
+              `<b>${a.label}</b><br/>${t("tl.sim")} ${(a.sim * 100).toFixed(0)}%<br/>` +
+              `${t("sph.through", { n: hh })} <span style="color:${r >= 0 ? "#19F58A" : "#FF3B5C"}">${fmtPct(r, 1)}</span>`;
             const v = hits[0].point.clone().project(camera);
             const x = (v.x * 0.5 + 0.5) * w;
             const y = (-v.y * 0.5 + 0.5) * h;
@@ -567,6 +847,23 @@ export function NeuralSphere() {
           }
         } else {
           tipRef.current.style.opacity = "0";
+        }
+      }
+
+      // top-3 callouts: project the line end to screen, hide behind the sphere
+      if (callouts.length) {
+        camera.getWorldDirection(camDir);
+        for (const c of callouts) {
+          if (!c.el) continue;
+          tmpV.copy(c.pos).applyMatrix4(spin.matrixWorld);
+          const facing = tmpV.clone().normalize().dot(camDirNegate(camDir, camera));
+          const p = tmpV.project(camera);
+          const x = (p.x * 0.5 + 0.5) * w;
+          const y = (-p.y * 0.5 + 0.5) * h;
+          c.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+          c.el.classList.toggle("flip", x > w * 0.62);
+          const visible = facing > 0.12 && p.z < 1;
+          c.el.style.opacity = visible ? "1" : "0";
         }
       }
 
@@ -617,7 +914,7 @@ export function NeuralSphere() {
       const evt = new CustomEvent("aps-out", {
         detail: (() => {
           const f = fRef.current;
-          if (!f) return { label: "⌁ ожидание", at: Date.now() };
+          if (!f) return { label: t("ag.analyzing"), at: Date.now() };
           return {
             label: `P↑ ${(f.probUp * 100) | 0}% · conf ${Math.round(f.confidence * 100)}%`,
             probUp: f.probUp,
@@ -650,6 +947,11 @@ export function NeuralSphere() {
   return (
     <div className="sphere-wrap" key={`${symbol}-${swapKey}`}>
       <div className="sphere-mount" ref={mountRef} />
+      <div className="callouts" aria-hidden>
+        <div className="callout mono" ref={(el) => { calloutRefs.current[0] = el; }} />
+        <div className="callout mono" ref={(el) => { calloutRefs.current[1] = el; }} />
+        <div className="callout mono" ref={(el) => { calloutRefs.current[2] = el; }} />
+      </div>
       <svg className="dial" viewBox="0 0 200 200" aria-hidden>
         <circle cx="100" cy="100" r="97" fill="none" stroke="rgba(45,212,255,0.4)" strokeWidth="1" />
         <circle cx="100" cy="100" r="74" fill="none" stroke="rgba(45,212,255,0.16)" strokeWidth="0.6" strokeDasharray="2 5" />
@@ -661,32 +963,58 @@ export function NeuralSphere() {
       <div className="tip mono" ref={tipRef} />
 
       <div className="pole up">
-        <span className="k">UP</span>
+        <span className="k">{t("sph.up")}</span>
         <span className="v bull glow-bull">{p ? pct(p.probUp) : "—"}</span>
       </div>
       <div className="pole down">
         <span className="v bear glow-bear">{p ? pct(p.probDown) : "—"}</span>
-        <span className="k">DOWN</span>
+        <span className="k">{t("sph.down")}</span>
       </div>
       <div className="pole flat">
-        <span className="k">FLAT</span>
+        <span className="k">{t("sph.flat")}</span>
         <span className="v dim">{p ? pct(p.probFlat) : "—"}</span>
       </div>
 
       {!p?.clearEdge && <div className="edge amber glow-amber">NO CLEAR EDGE</div>}
 
-      <div className={"recv-badge mono"}>ПРИЁМ · ядро → AI Metrics</div>
-      <div className="summary mono">{p?.text ?? "поиск исторических аналогов…"}</div>
+      <div className={"recv-badge mono"}>{t("sph.recv")} · {t("sph.coreToAi")}</div>
+      <div className="summary mono">{p?.text ?? t("sph.loading")}</div>
 
       <Style>{sphereCss}</Style>
     </div>
   );
 }
 
+/** direction “towards the camera” (from world origin to the camera) — for callout facing */
+const _cd = new THREE.Vector3();
+function camDirNegate(_cameraDir: THREE.Vector3, camera: THREE.Camera): THREE.Vector3 {
+  return _cd.copy(camera.position).normalize();
+}
+
 const sphereCss = `
 .sphere-wrap { position: relative; height: 100%; min-height: 0; overflow: hidden; }
 .sphere-mount { position: absolute; left: 50%; top: 50%; width: var(--D, 86%); height: var(--D, 86%); transform: translate(-50%, -50%); }
 .sphere-mount canvas { display: block; }
+/* HUD callouts for the top-3 analogs (spec §B1) */
+.callouts { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.callout {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-9999px, -9999px);
+  font-size: calc(var(--fs-xs) * 0.92); letter-spacing: 0.06em;
+  padding: calc(var(--u) * 2) calc(var(--u) * 6);
+  background: rgba(5,10,18,0.78); border: 1px solid currentColor;
+  white-space: nowrap; transition: opacity 0.3s ease;
+  text-shadow: 0 0 calc(var(--u) * 6) rgba(0,0,0,0.9);
+}
+.callout::after {
+  content: ""; position: absolute; left: -7px; top: 50%;
+  transform: translateY(-50%);
+  width: 6px; height: 1px; background: currentColor;
+}
+@supports (translate: 0 0) {
+  .callout { translate: 10px -50%; }
+  .callout.flip { translate: calc(-100% - 10px) -50%; }
+}
 .dial {
   position: absolute; left: 50%; top: 50%;
   width: var(--D, 86%); height: var(--D, 86%);
@@ -707,7 +1035,7 @@ const sphereCss = `
 .pole { position: absolute; display: flex; align-items: baseline; gap: calc(var(--u) * 8); font-family: "Orbitron", sans-serif; pointer-events: none; z-index: 2; }
 .pole .k { font-size: var(--fs-l); letter-spacing: 0.22em; color: var(--ink); opacity: 0.85; }
 .pole .v { font-size: clamp(16px, calc(var(--D, 300px) * 0.115), var(--fs-xl)); font-weight: 800; font-family: "JetBrains Mono", monospace; }
-/* labels outside the circle (Exercise C1): UP on top, DOWN right under the circle */
+/* labels outside the circle: UP on top, DOWN right under the circle */
 .pole.up { top: calc(var(--u) * 6); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 0; }
 .pole.down { bottom: calc((100% - var(--D, 86%)) / 2 + var(--u) * 2); left: 50%; transform: translateX(-50%); flex-direction: column-reverse; align-items: center; gap: 0; }
 .pole.flat { top: calc(50% + var(--D, 86%) * 0.42); right: calc(var(--u) * 4); flex-direction: column; align-items: flex-end; gap: 0; }
@@ -729,5 +1057,6 @@ const sphereCss = `
 @media (max-width: 699px) {
   .sphere-wrap { min-height: calc(var(--u) * 380); }
   .pole .v { font-size: clamp(15px, calc(var(--D, 260px) * 0.13), calc(var(--u) * 46)); }
+  .callout { font-size: calc(var(--fs-xs) * 0.8); }
 }
 `;

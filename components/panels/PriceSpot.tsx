@@ -7,7 +7,7 @@ import { fmtPrice, fmtCompact, fmtPct } from "@/lib/format";
 
 /** PRICE / SPOT: big animated price + 24h change / volume / high / low. */
 export function PriceSpot() {
-  const { symbol, stat, connected } = useStore();
+  const { symbol, stat, connected, t } = useStore();
 
   const up = (stat?.chg ?? 0) >= 0;
 
@@ -37,8 +37,7 @@ export function PriceSpot() {
       </div>
 
       <div className="src-line mono" data-prio="3">
-        источник: {stat?.src ?? "—"}
-        {stat?.altPrice ? ` · зеркало ${fmtPrice(stat.altPrice, symbol)}` : ""}
+        {t("price.src")}: {stat?.src ?? "—"}
       </div>
 
       <Style>{`
@@ -58,7 +57,7 @@ export function PriceSpot() {
         .cell .lbl { display: block; font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.86); color: var(--dim); letter-spacing: 0.14em; }
         .cell .val { display: block; font-family: "JetBrains Mono", monospace; font-size: var(--fs-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
         .src-line { font-size: clamp(7px, calc(var(--fs-xs) * 0.9), calc(var(--fs-xs) * 0.9)); color: var(--dim); letter-spacing: 0.06em; margin-top: auto; }
-        /* цена масштабируется от ширины панели (container), не экрана */
+        /* price scales from the panel width (container), not the screen */
         .price { font-size: clamp(22px, 9.5cqw, var(--fs-2xl)); }
         .cell .val { font-size: clamp(9px, 4.4cqw, var(--fs-s)); }
         .cell .lbl { font-size: clamp(7px, 3.7cqw, calc(var(--fs-xs) * 0.86)); }

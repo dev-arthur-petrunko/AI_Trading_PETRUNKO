@@ -1,27 +1,27 @@
 /**
- * layout.config.ts — едина́я точка правды по режимам адаптива (Exercise §B).
+ * layout.config.ts — single source of truth for the adaptive modes (Exercise §B).
  *
- * Режим вешается классом на <html> (applyLayoutMode() дёргается из Shell),
- * CSS-пороги в globals.css продублированы теми же числами через @media —
- * держать синхронно с BP ниже.
+ * The mode is set as a class on <html> (applyLayoutMode() is called from Shell),
+ * CSS thresholds in globals.css mirror the same numbers via @media —
+ * keep them in sync with BP below.
  *
- *  XL «Орбита»  — ширина ≥1500 и ширина/высота ≥1.45
- *  L  «Компакт» — 1100–1499
- *  M  «Планшет» — 700–1099 или портрет
- *  S  «Телефон» — <700 (формат 9:16)
+ *  XL «Orbit»  — width ≥1500 and width/height ≥1.45
+ *  L  «Compact» — 1100–1499
+ *  M  «Tablet» — 700–1099 or portrait
+ *  S  «Phone»  — <700 (9:16 format)
  */
 export type LayoutMode = "xl" | "l" | "m" | "s";
 
 export const BP = {
-  /** L: ниже этой ширины — планшет */
+  /** L: below this width — tablet */
   wide: 1100,
-  /** XL: ниже этой ширины — компактная орбита */
+  /** XL: below this width — compact orbit */
   big: 1500,
-  /** телефон: ниже — вертикальная колонка 9:16 */
+  /** phone: below — vertical 9:16 column */
   phone: 700,
-  /** XL требует ещё и широкий экран */
+  /** XL also requires a wide screen */
   wideAspect: 1.45,
-  /** ультраширокий: боковые колонки растут */
+  /** ultra-wide: side columns grow */
   ultraAspect: 2.2,
 } as const;
 
@@ -33,7 +33,7 @@ export function pickMode(w: number, h: number): LayoutMode {
   return "m";
 }
 
-/** Класс режима на <html>; возвращает предыдущий (для сравнения). */
+/** Mode class on <html>; returns the previous one (for comparison). */
 export function applyLayoutMode(): LayoutMode | null {
   if (typeof document === "undefined") return null;
   const root = document.documentElement;

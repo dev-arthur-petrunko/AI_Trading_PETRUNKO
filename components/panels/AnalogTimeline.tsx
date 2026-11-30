@@ -22,11 +22,11 @@ type DetailResp = { symbol: string; at: number; then: number[]; future: number[]
 
 /**
  * ANALOG TIMELINE: every month of history as a bar (similarity → brightness);
- * click a bar → lazy-fetch that window and overlay "тогда vs сейчас + что было дальше".
+ * click a bar → lazy-fetch that window and overlay “then vs now + what came next”.
  * The heavy series never ships in the list call (kept ~4 KB per symbol).
  */
 export function AnalogTimeline() {
-  const { symbol, swapKey, forecast } = useStore();
+  const { symbol, swapKey, forecast, t } = useStore();
   const [data, setData] = useState<ListResp | null>(null);
   const [picked, setPicked] = useState<Analog | null>(null);
   const [detail, setDetail] = useState<DetailResp | null>(null);
@@ -87,7 +87,7 @@ export function AnalogTimeline() {
             >
               <title>
                 {b.label}
-                {b.sim > 0 ? ` · схожесть ${(b.sim * 100).toFixed(0)}% · ${b.analog ? fmtPct(b.analog.r7d, 1) : ""}` : ""}
+                {b.sim > 0 ? ` · ${t("tl.sim")} ${(b.sim * 100).toFixed(0)}% · ${b.analog ? fmtPct(b.analog.r7d, 1) : ""}` : ""}
               </title>
             </rect>
           ))}
@@ -102,9 +102,9 @@ export function AnalogTimeline() {
       {picked && detail && overlay && (
         <div className="overlay-box">
           <div className="ov-head mono">
-            <span className="cy">НАЛОЖЕНИЕ: {picked.label} ↔ СЕЙЧАС</span>
+            <span className="cy">{t("tl.overlay")} {picked.label} ↔ {t("tl.now")}</span>
             <span className="dim">
-              схожесть {(picked.sim * 100).toFixed(0)}% · окно {data?.windowLen} свечей
+              {t("tl.sim")} {(picked.sim * 100).toFixed(0)}% · {t("tl.window", { n: data?.windowLen ?? "—" })}
             </span>
             <button className="x" onClick={() => setPicked(null)}>✕</button>
           </div>
@@ -117,13 +117,13 @@ export function AnalogTimeline() {
               t+0
             </text>
             <text x={596} y="14" fill={picked.r7d >= 0 ? COLORS.bull : COLORS.bear} fontSize="11" textAnchor="end" fontFamily="JetBrains Mono, monospace">
-              {fmtPct(picked.r7d, 1)} за 7д
+              {fmtPct(picked.r7d, 1)} {t("tl.d7")}
             </text>
           </svg>
           <div className="ov-legend mono dim">
-            <span><i style={{ background: COLORS.cyan }} /> тогда (сплошная)</span>
-            <span><i style={{ background: COLORS.ink }} /> сейчас (пунктир)</span>
-            <span><i style={{ background: picked.r7d >= 0 ? COLORS.bull : COLORS.bear }} /> что было дальше</span>
+            <span><i style={{ background: COLORS.cyan }} /> {t("tl.then")}</span>
+            <span><i style={{ background: COLORS.ink }} /> {t("tl.now")}</span>
+            <span><i style={{ background: picked.r7d >= 0 ? COLORS.bull : COLORS.bear }} /> {t("tl.next")}</span>
           </div>
         </div>
       )}

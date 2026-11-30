@@ -57,7 +57,7 @@ function spawnWorker(i) {
     w._ids.clear();
     const idx = workers.indexOf(w);
     if (idx >= 0) workers.splice(idx, 1);
-    analysis.log(`[analysis] worker ${i} упал (${err?.message || err}) — перезапуск…`);
+    analysis.log(`[analysis] worker ${i} crashed (${err?.message || err}) — restarting…`);
     setTimeout(() => spawnWorker(i), 1500);
   };
   w.on("error", fail);
@@ -123,7 +123,7 @@ function horizBest(f) {
 
 export function backtestBrief(sym) {
   const b = analysis.backtests[sym];
-  if (!b) return { computed: false, note: "Расчёт выполняется…" };
+  if (!b) return { computed: false, note: "Computing…" };
   return {
     computed: b.computed,
     n: b.n,
@@ -161,8 +161,8 @@ async function microFor(sym) {
 function riskNote(micro) {
   if (micro?.funding !== undefined && Math.abs(micro.funding) > 0.0003) {
     return micro.funding > 0
-      ? "высокий funding rate (перекос в лонги)"
-      : "высокий отрицательный funding rate (перекос в шорты)";
+      ? "high funding rate (skew to longs)"
+      : "high negative funding rate (skew to shorts)";
   }
   return undefined;
 }
@@ -184,7 +184,7 @@ export function requestForecast(sym, hooks = {}) {
       analysis.dirty.delete(sym);
       analysis.summaryText[sym] = res.forecast
         ? buildSummaryText(sym, res.forecast, riskNote(analysis.micro[sym]))
-        : `${sym}: недостаточно данных для поиска аналогов.`;
+        : `${sym}: not enough data to search for analogs.`;
       hooks.onForecast?.(sym, res.forecast);
     })
     .catch((e) => analysis.log(`[analysis] ${sym} forecast: ${e.message}`))
@@ -238,7 +238,7 @@ export async function startAnalysis(hooks = {}) {
       if (!backtestsQueued && IDS.every((id) => analysis.forecasts[id])) {
         backtestsQueued = true;
         for (const id of IDS) requestBacktest(id, { onBacktest: hooks.onBacktest });
-        log("[analysis] первичные прогнозы готовы — запускаю walk-forward бэктест");
+        log("[analysis] initial forecasts ready — starting the walk-forward backtest");
       }
 
       // periodic single-symbol backtest refresh, spread over time
@@ -246,7 +246,7 @@ export async function startAnalysis(hooks = {}) {
         const pendingCount = IDS.filter((id) => !analysis.backtests[id]?.computed).length;
         if (pendingCount === 0 && !analysis.ready) {
           analysis.ready = true;
-          log("[analysis] бэктест готов для всех монет");
+          log("[analysis] backtest ready for all coins");
           hooks.onReady?.();
         }
         if (analysis.ready && now - Math.max(...IDS.map((id) => lastBacktestAt[id] || 0)) > BACKTEST_REFRESH) {

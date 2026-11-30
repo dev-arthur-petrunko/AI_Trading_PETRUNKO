@@ -15,7 +15,7 @@ type Full = BacktestBrief & {
   minConfidence?: number;
 };
 
-/** Помесячная агрегация из series (hitRate по месяцам + n сигналов). */
+/** Per-month aggregation from series (hitRate by month + n signals). */
 type MonthRow = { key: string; label: string; hit: number; n: number };
 
 function byMonth(series: { t: number; hit: boolean }[]): MonthRow[] {
@@ -39,11 +39,11 @@ function byMonth(series: { t: number; hit: boolean }[]): MonthRow[] {
 }
 
 /**
- * БЭКТЕС (task 5 — информативнее):
- *  1. KPI с пояснением, что каждое число значит;
- *  2. ПОМЕСЯЧНАЯ точность — где модель работала, а где нет;
- *  3. СРАВНЕНИЕ ВСЕХ 8 МОНЕТ — таблица hit/base/edge;
- *  4. Калибровка + доверительные интервалы + кривые (было).
+ * BACKTEST (task 5 — more informative):
+ *  1. KPI with an explanation of what each number means;
+ *  2. MONTHLY accuracy — where the model worked and where it didn’t;
+ *  3. COMPARISON ACROSS ALL 8 COINS — hit/base/edge table;
+ *  4. Calibration + confidence intervals + curves (as before).
  */
 export function BacktestView() {
   const { symbol, swapKey, t } = useStore();
@@ -64,7 +64,7 @@ export function BacktestView() {
     };
   }, [symbol, swapKey]);
 
-  // сравнение по всем монетам (brief, без тяжёлого series)
+  // comparison across all coins (brief, no heavy series)
   useEffect(() => {
     let dead = false;
     const coins = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX"];
@@ -115,7 +115,7 @@ export function BacktestView() {
           <div className="wait mono dim">{b?.note ?? t("bt.wait")}</div>
         ) : (
           <div className="wrap">
-            {/* ---- KPI с пояснениями ---- */}
+            {/* ---- KPI with explanations ---- */}
             <div className="kpis">
               <Kpi
                 label={t("bt.kpi1")}
@@ -124,8 +124,8 @@ export function BacktestView() {
                 sub={`${b.n} ${t("bt.kpi1s")} · ${b.from ? fmtDate(b.from) : ""} → ${b.to ? fmtDate(b.to) : ""}`}
                 why={
                   beaten
-                    ? `${t("bt.vsBase")} ${edge >= 0 ? "+" : ""}${fmtNum(edge, 1)} п.п.`
-                    : `${t("bt.vsBase")} ${fmtNum(edge, 1)} п.п.`
+                    ? `${t("bt.vsBase")} ${edge >= 0 ? "+" : ""}${fmtNum(edge, 1)} ${t("bt.pp")}`
+                    : `${t("bt.vsBase")} ${fmtNum(edge, 1)} ${t("bt.pp")}`
                 }
               />
               <Kpi
@@ -144,14 +144,14 @@ export function BacktestView() {
               />
               <Kpi
                 label={t("bt.kpi4")}
-                value={`${b.horizonDays} дн`}
+                value={`${b.horizonDays} ${t("bt.days")}`}
                 tone="amber"
-                sub={`${b.tf} · окно ${b.windowLen ?? "—"} · порог ${(b.minConfidence ?? 0.15) * 100}%`}
+                sub={t("bt.kpi4sub", { tf: b.tf, w: b.windowLen ?? "—", p: (b.minConfidence ?? 0.15) * 100 })}
                 why={t("bt.explainHorizon")}
               />
             </div>
 
-            {/* ---- ПОМЕСЯЧНАЯ ТОЧНОСТЬ ---- */}
+            {/* ---- MONTHLY ACCURACY ---- */}
             {months.length > 1 && (
               <section className="mbox">
                 <h4 className="mono">{t("bt.months")}</h4>
@@ -179,7 +179,7 @@ export function BacktestView() {
               </section>
             )}
 
-            {/* ---- СРАВНЕНИЕ ПО ВСЕМ МОНЕТАМ ---- */}
+            {/* ---- COMPARISON ACROSS ALL COINS ---- */}
             <section className="mbox">
               <h4 className="mono">{t("bt.multiTitle")}</h4>
               {!rows.length ? (
@@ -202,7 +202,7 @@ export function BacktestView() {
                       <span className="dim">{fmtNum(r.base * 100, 1)}%</span>
                       <span className={r.edge >= 0 ? "bull" : "bear"}>
                         {r.edge >= 0 ? "+" : ""}
-                        {fmtNum(r.edge * 100, 1)} п.п.
+                        {fmtNum(r.edge * 100, 1)} {t("bt.pp")}
                       </span>
                       <span className="cy">{r.taken ? `${fmtNum(r.hitT * 100, 1)}%` : "—"}</span>
                       <span className="dim">{fmtNum(r.cov * 100, 0)}%</span>

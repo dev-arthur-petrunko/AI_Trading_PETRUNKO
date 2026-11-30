@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "AI Trading Petrunko — Real-time Market Intelligence",
   description:
-    "Образовательный дашборд: вероятностный прогноз крипторынка на поиске исторических аналогов. Не является инвестиционной рекомендацией.",
+    "Educational dashboard: a probabilistic crypto forecast built on searching for historical analogs. Not investment advice.",
 };
 
 export const viewport: Viewport = {
@@ -15,7 +15,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="uk">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
-        {/* Высота динамической адресной строки телефона — min-height сцен в dvh (Exercise §A) */}
+        {/* Dynamic phone address-bar height — scene min-height in dvh (Exercise §A) */}
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <style
           dangerouslySetInnerHTML={{

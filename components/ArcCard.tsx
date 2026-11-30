@@ -3,9 +3,10 @@
 import { Style } from "@/components/Style";
 
 /**
- * ARC CARD — карточка-спутник орбиты (ТЗ v3 §B2): ~280u × 84u, слева цветная
- * полоска-акцент 3u, сверху подпись капсом + подзаголовок dim, справа крупное
- * значение моно, внизу спарклайн на всю ширину. Луч — от внутреннего края (§B3).
+ * ARC CARD — orbit satellite card (spec v3 §B2): ~280u × 84u, a coloured
+ * accent stripe 3u on the left, caps label + dim sublabel on top, a large
+ * mono value on the right, a full-width sparkline at the bottom. The ray starts
+ * at the inner edge (§B3).
  */
 export function ArcCard({
   id,
@@ -29,7 +30,7 @@ export function ArcCard({
   className?: string;
 }) {
   return (
-    <div className={`mc-sat ${className}`} id={id} style={{ ["--acc" as string]: accent } as React.CSSProperties}>
+    <div className={`mc-sat ${id} ${className}`} id={id} style={{ ["--acc" as string]: accent } as React.CSSProperties}>
       <span className="acc" aria-hidden />
       <div className="mc-body">
         <div className="mc-head">
@@ -51,21 +52,25 @@ export function ArcCard({
           backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
           transition: transform 0.3s ease, border-radius 0.3s ease, box-shadow 0.25s ease;
           cursor: default;
+          /* the card is its own container → @container rules below react to CARD width (was: .panel only) */
+          container-type: inline-size;
+          container-name: arc;
         }
         .mc-sat .acc { flex: 0 0 calc(var(--u) * 3); background: var(--acc); box-shadow: 0 0 calc(var(--u) * 8) var(--acc); }
         .mc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3);
           padding: calc(var(--u) * 5) calc(var(--u) * 8); }
-        .mc-head { display: flex; align-items: baseline; gap: calc(var(--u) * 6); }
-        .mc-lbl { font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.12em; color: var(--dim);
+        .mc-head { display: flex; align-items: baseline; gap: calc(var(--u) * 6); min-width: 0; }
+        .mc-lbl { flex: 1 1 auto; min-width: 0; font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.12em; color: var(--dim);
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
-        .mc-sub { font-size: calc(var(--fs-xs) * 0.72); color: var(--dim); opacity: 0.75;
-          white-space: nowrap; margin-right: auto; }
-        .mc-val { margin-left: auto; font-size: var(--fs-m); font-weight: 700; font-variant-numeric: tabular-nums;
+        .mc-sub { flex: 0 1 auto; min-width: 0; font-size: calc(var(--fs-xs) * 0.72); color: var(--dim); opacity: 0.75;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
+        .mc-val { flex: 0 0 auto; margin-left: auto; font-size: var(--fs-m); font-weight: 700; font-variant-numeric: tabular-nums;
           white-space: nowrap; color: var(--ink); }
         .mc-spark svg { display: block; width: 100%; height: calc(var(--u) * 18); }
-        /* hover: подсветить свою карточку (§B7) — луч подсвечивается через [data-lit] в Orbit */
+        /* hover: highlights its own card (§B7) — the ray lights up via [data-lit] in Orbit */
         .mc-sat:hover { border-color: var(--acc); box-shadow: 0 0 calc(var(--u) * 14) color-mix(in srgb, var(--acc) 35%, transparent); }
-        @container (max-width: 250px) { .mc-sub { display: none; } }
+        /* narrow orbit cell: drop the sublabel first, then let the label ellipsize — value always fits */
+        @container arc (max-width: 250px) { .mc-sub { display: none; } }
       `}</Style>
     </div>
   );

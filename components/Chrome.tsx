@@ -21,7 +21,7 @@ const NAV: { id: Sub; key: TKey }[] = [
 export function TopBar() {
   const { sub, setSub, source, setSource, health, connected, latencyMs, rank, t, lang, setLang, symbol, stat, forecast } = useStore();
   const [clock, setClock] = useState<string | null>(null);
-  // липкий TopBar + компактная строка, когда заголовок ушёл вверх (ТЗ v3 §A)
+  // sticky TopBar + compact line once the title scrolls away (spec v3 §A)
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -68,7 +68,7 @@ export function TopBar() {
       </div>
 
       <div className="right">
-        <div className="lang" role="group" aria-label="Language / Язык / Мова">
+        <div className="lang" role="group" aria-label={t("ui.langAria")}>
           {LANGS.map((l) => (
             <button
               key={l.id}
@@ -81,14 +81,14 @@ export function TopBar() {
           ))}
         </div>
         <span className="clock mono">{clock ?? "--:--:-- UTC"}</span>
-        <span className="live-dot" title={connected ? "WebSocket подключён" : "переподключение…"}>
+        <span className="live-dot" title={connected ? t("ui.wsConnected") : t("ui.wsReconnect")}>
           <i style={{ background: connected ? undefined : COLORS.dim }} />
           {connected ? t("live") : t("sync")}
         </span>
-        <span className="lat mono" title="задержка клиент ↔ сервер">
+        <span className="lat mono" title={t("ui.latency")}>
           {latencyMs}ms
         </span>
-        <div className="src" role="group" aria-label="Источник данных">
+        <div className="src" role="group" aria-label={t("ui.srcAria")}>
           {(["binance", "bybit", "auto"] as const).map((s) => (
             <button
               key={s}
@@ -96,8 +96,8 @@ export function TopBar() {
               onClick={() => setSource(s)}
               title={
                 s === "auto"
-                  ? "Автопереключение"
-                  : `${s.toUpperCase()}: ${health.alive[s] ? "● доступен" : "● недоступен"} · ${health.latency[s] ?? 0} мс`
+                  ? t("ui.auto")
+                  : `${s.toUpperCase()}: ${health.alive[s] ? t("ui.alive") : t("ui.down")} · ${t("ui.ms", { n: health.latency[s] ?? 0 })}`
               }
             >
               {s === "auto" ? t("src.auto") : s.toUpperCase()}
@@ -123,7 +123,7 @@ export function TopBar() {
           backdrop-filter: blur(6px);
           position: sticky; top: 0; z-index: 30;
         }
-        /* компактная строка (ТЗ v3 §A): актив · цена · P↑ — после ухода заголовка вверх */
+        /* compact line (spec v3 §A): asset · price · P↑ — appears once the title scrolls away */
         .compactline {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 8);
           font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--ink);
@@ -222,7 +222,7 @@ export function TitleBlock() {
 }
 
 export function CoinPills() {
-  const { symbol, setSymbol, rank, stats, swapKey } = useStore();
+  const { symbol, setSymbol, rank, stats, swapKey, t } = useStore();
   const pills = rank.length ? rank.map((r) => r.id) : SYMBOLS;
   const ref = useRef<HTMLDivElement>(null);
 
@@ -236,7 +236,7 @@ export function CoinPills() {
               key={s}
               className={`pill ${symbol === s ? "on" : ""}`}
               onClick={() => setSymbol(s)}
-              title={`#${i + 1} по капитализации`}
+              title={t("ui.rank", { n: i + 1 })}
             >
               <span className="sym">{s}</span>
               {chg !== undefined && (
@@ -313,14 +313,14 @@ export function Ticker() {
 }
 
 export function EfoToggle() {
-  const { eco, setEco, reduced } = useStore();
+  const { eco, setEco, reduced, t } = useStore();
   return (
     <button
       className={`eco ${eco || reduced ? "on" : ""}`}
       onClick={() => setEco(!eco)}
-      title="Упрощённая анимация (также включается автоматически при prefers-reduced-motion)"
+      title={t("ui.ecoTitle")}
     >
-      {eco || reduced ? "◼ ЭКО-РЕЖИМ" : "◻ ЭКО-РЕЖИМ"}
+      {eco || reduced ? "◼" : "◻"} {t("eco")}
       <Style>{`
         .eco {
           background: rgba(10,20,35,0.8); border: 1px solid var(--stroke); color: var(--dim);

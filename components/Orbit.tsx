@@ -19,22 +19,30 @@ import { COLORS } from "@/lib/format";
 
 type R = { x: number; y: number; w: number; h: number };
 
+/** HERO (spec v3): 6 metric satellites on the left + panels at the sphere + 5 satellites on the right */
 const CARD_IDS = [
-  "g-price", "g-candles", "g-book", "g-fng", "g-metrics",
-  "g-feed", "g-fan", "g-timeline", "g-tape",
+  "mc-prob", "mc-conf", "mc-rsi", "mc-macd", "mc-vol", "mc-funding",
+  "g-book", "g-fng", "g-fan", "g-timeline",
+  "sat-fan", "sat-risk", "sat-top3", "sat-hit", "sat-feed",
 ] as const;
 
-/** accent per panel (top arc cold, sides by semantics, bottom arc warm) */
+/** accent per card (the ray inherits the card's accent) */
 const ACCENT: Record<string, string> = {
-  "g-price": COLORS.cyan,
-  "g-candles": COLORS.cyan,
+  "mc-prob": "#19F58A",
+  "mc-conf": "#2DD4FF",
+  "mc-rsi": "#8A7BFF",
+  "mc-macd": "#FFB020",
+  "mc-vol": "#FF7A45",
+  "mc-funding": "#7FE0FF",
   "g-book": COLORS.bear,
   "g-fng": COLORS.amber,
-  "g-metrics": COLORS.bull,
-  "g-feed": COLORS.cyan,
   "g-fan": COLORS.bull,
   "g-timeline": "#FF7A45",
-  "g-tape": "#FF7A45",
+  "sat-fan": COLORS.cyan,
+  "sat-risk": COLORS.amber,
+  "sat-top3": COLORS.bull,
+  "sat-hit": COLORS.cyan,
+  "sat-feed": COLORS.cyan,
 };
 
 type Ray = { id: string; ax: number; ay: number; bx: number; by: number; color: string };
@@ -69,7 +77,7 @@ export function OrbitLayer() {
       // 0.3s transition — measure never compounds and never chases a moving transform)
       type BR = { el: HTMLElement; x: number; y: number; w: number; h: number };
       const all: BR[] = [];
-      const panelEls = Array.from(grid.querySelectorAll<HTMLElement>(":scope > .panel"));
+      const panelEls = Array.from(grid.querySelectorAll<HTMLElement>(":scope > .panel, :scope > .mc-sat"));
       for (let i = 0; i < panelEls.length; i++) {
         const el = panelEls[i];
         all.push({ el: el, x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
@@ -116,13 +124,15 @@ export function OrbitLayer() {
             const c = all.filter((o) => vHit(o) && o.x >= r.x + r.w - 6).map((o) => o.x - (r.x + r.w));
             free = Math.min(box.width - (r.x + r.w), ...(c.length ? c : [Infinity]));
           } else if (side === "left") {
-            const c = all.filter((o) => vHit(o) && o.x + o.w <= r.x + 6).map((o) => o.x + o.w - r.x);
+            // free space to the LEFT: distance from the card's left edge to the neighbour's right edge
+            const c = all.filter((o) => vHit(o) && o.x + o.w <= r.x + 6).map((o) => r.x - (o.x + o.w));
             free = Math.min(r.x, ...(c.length ? c : [Infinity]));
           } else if (side === "bottom") {
             const c = all.filter((o) => hHit(o) && o.y >= r.y + r.h - 6).map((o) => o.y - (r.y + r.h));
             free = Math.min(box.height - (r.y + r.h), ...(c.length ? c : [Infinity]));
           } else {
-            const c = all.filter((o) => hHit(o) && o.y + o.h <= r.y + 6).map((o) => o.y + o.h - r.y);
+            // free space UP: from the card's top to the bottom of the neighbour above
+            const c = all.filter((o) => hHit(o) && o.y + o.h <= r.y + 6).map((o) => r.y - (o.y + o.h));
             free = Math.min(r.y, ...(c.length ? c : [Infinity]));
           }
           offset = Math.max(0, Math.min(offset, free));
@@ -193,7 +203,7 @@ export function OrbitLayer() {
       const g = geoRef.current;
       if (!g) return;
       for (let i = 0; i < g.rays.length; i++) {
-        if (g.rays[i].id === "g-metrics") {
+        if (g.rays[i].id === "mc-prob") {
           fly({ x: g.rays[i].ax, y: g.rays[i].ay }, g.rays[i].color);
           break;
         }

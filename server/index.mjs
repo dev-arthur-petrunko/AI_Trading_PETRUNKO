@@ -178,7 +178,7 @@ startFeeds({
   onWs: (src, up) => log(`ws ${src}: ${up ? "connected" : "disconnected"} — reconnect…`),
   onHealth: () => broadcast({ type: "health", alive: state.alive, ws: state.wsUp, latency: state.latency, active: activeSource() }),
   onStats: (stats) => broadcast({ type: "tick", stats, latency: state.latency }),
-  onDegraded: () => log("оба источника недоступны — пробую резервный путь"),
+  onDegraded: () => log("both sources unavailable — trying the fallback path"),
 });
 
 function pushLive(symbol, obj) {
@@ -236,8 +236,8 @@ const httpServer = http.createServer(async (req, res) => {
       const s = u.searchParams.get("s");
       if (s && s !== state.source) {
         setSource(s);
-        log(`источник данных: ${state.source}`);
-        pushEvent({ kind: "sys", text: `источник → ${state.source.toUpperCase()}`, t: Date.now() });
+        log(`data source: ${state.source}`);
+        pushEvent({ kind: "sys", text: `source → ${state.source.toUpperCase()}`, t: Date.now() });
         broadcast({ type: "source", source: state.source });
       }
       return json(res, 200, { source: state.source, active: activeSource() });
@@ -323,7 +323,7 @@ const httpServer = http.createServer(async (req, res) => {
       const sym = (u.searchParams.get("symbol") || "BTC").toUpperCase();
       const f = analysis.forecasts[sym];
       const sel = selectSeries(sym);
-      if (!f || !sel) return json(res, 200, { error: "нет данных" });
+      if (!f || !sel) return json(res, 200, { error: "no data" });
       return json(res, 200, {
         symbol: sym,
         current: sel.candles[sel.candles.length - 1]?.c ?? 0,
@@ -471,18 +471,18 @@ function wireAnalysisHooks() {
         pushEvent({
           kind: "ai",
           sym,
-          text: `найден новый аналог — ${fc.best.label} (${Math.round(fc.best.sim * 100)}%)`,
+          text: `new analog found — ${fc.best.label} (${Math.round(fc.best.sim * 100)}%)`,
           t: Date.now(),
         });
       }
-      if (fc) log(`forecast ${sym}: UP ${(fc.probUp * 100).toFixed(0)}% / DOWN ${(fc.probDown * 100).toFixed(0)}% / FLAT ${(fc.probFlat * 100).toFixed(0)}% · горизонт ${fc.horizonDays} дн. · аналогов ${fc.summary.count}`);
+      if (fc) log(`forecast ${sym}: UP ${(fc.probUp * 100).toFixed(0)}% / DOWN ${(fc.probDown * 100).toFixed(0)}% / FLAT ${(fc.probFlat * 100).toFixed(0)}% · horizon ${fc.horizonDays} d · analogs ${fc.summary.count}`);
     },
     onBacktest: (sym, bt) => {
       broadcast({ type: "backtest", symbol: sym, backtest: backtestBrief(sym) });
-      if (bt.computed) log(`backtest ${sym}: точность ${(bt.hitRateAll * 100).toFixed(1)}% (${bt.n} сигналов, ${bt.ms} мс)`);
+      if (bt.computed) log(`backtest ${sym}: accuracy ${(bt.hitRateAll * 100).toFixed(1)}% (${bt.n} signals, ${bt.ms} ms)`);
     },
     onReady: () => {
-      pushEvent({ kind: "sys", text: "бэктест готов для всех монет", t: Date.now() });
+      pushEvent({ kind: "sys", text: "backtest ready for all coins", t: Date.now() });
     },
   };
 }
@@ -490,8 +490,8 @@ function wireAnalysisHooks() {
 // ---------------------------------------------------------------- boot
 
 async function main() {
-  log(`AI Trading Petrunko → http://localhost:${PORT} (порт ${PORT})`);
-  log("источники: Binance REST/WS + Bybit v5 (публичные, без ключей)");
+  log(`AI Trading Petrunko → http://localhost:${PORT} (port ${PORT})`);
+  log("sources: Binance REST/WS + Bybit v5 (public, no keys)");
 
   // live feeds start immediately — the price moves while history loads
   // (startFeeds already invoked at module top with hooks above)
@@ -503,7 +503,7 @@ async function main() {
   setAux({ fng: fng?.value ?? null });
   startAccumulator(log);
 
-  log("загрузка истории…");
+  log("loading history…");
   try {
     await ensureHistory(log);
   } catch (e) {

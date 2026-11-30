@@ -13,7 +13,7 @@
   --ink: #d8e6f5;
   --dim: #6f8aa8;
 
-  /* 1 design px — текучая база: ширина экрана / 1920 (см. lib/layout.config.ts) */
+  /* 1 design px — fluid base: screen width / 1920 (see lib/layout.config.ts) */
   --u: calc(100vw / 1920);
 
   --fs-xs: max(9px, calc(var(--u) * 11));
@@ -41,10 +41,10 @@ body { background: var(--bg); }
 .mono, .tab-nums { font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ stage
-   Текучая сцена (Exercise §A): без жёсткого 16:9 — занимает весь экран,
-   чёрных полей нет; высота — 100dvh (учёт адресной строки телефона). */
-/* ТЗ v3 §A: страница прокручивается по содержимому — никакого overflow:hidden
-   на сцене, якоря не уезжают под липкий TopBar, плавная прокрутка. */
+   Fluid scene (Exercise §A): no fixed 16:9 — fills the screen,
+   no black bars; height is 100dvh (accounts for the phone address bar). */
+/* Spec v3 §A: the page scrolls over its content — no overflow:hidden
+   on the scene, anchors never slide under the sticky TopBar, smooth scroll. */
 html { scroll-padding-top: calc(var(--u) * 72); }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 .stage {
@@ -92,7 +92,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  /* контейнерные запросы: стили внутри панели зависят от ЕЁ ширины (Exercise §A) */
+  /* container queries: styles inside a panel depend on ITS width (Exercise §A) */
   container-type: inline-size;
   container-name: panel;
 }
@@ -111,7 +111,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   95% { border-color: rgba(45, 212, 255, 0.55); box-shadow: 0 0 12px rgba(45, 212, 255, 0.25) inset; }
 }
 .panel-corner { position: absolute; width: calc(var(--u) * 10); height: calc(var(--u) * 10); pointer-events: none; }
-/* угловые метки — внутри скруглённого радиуса, чтобы не ломать силуэт панели */
+/* corner marks — inside the border radius so the panel silhouette stays intact */
 .panel-corner.tl { top: calc(var(--u) * 13); left: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
 .panel-corner.tr { top: calc(var(--u) * 13); right: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
 .panel-corner.bl { bottom: calc(var(--u) * 13); left: calc(var(--u) * 13); border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
@@ -148,17 +148,17 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
 }
 
-/* ------------------------------------------------ приоритет контента (Exercise §A)
-   data-prio="1|2|3": 1 — главное число (не прячем никогда),
-   2 — вторичные подписи, 3 — третичное (спарклайны, легенда, хвосты стакана).
-   Узкая карточка теряет сначала 3, потом 2. Пороги — по ширине САМОЙ панели. */
+/* ------------------------------------------------ content priority (Exercise §A)
+   data-prio="1|2|3": 1 — the main number (never hidden),
+   2 — secondary labels, 3 — tertiary (sparklines, legend, book tails).
+   A narrow card loses 3 first, then 2. Thresholds are per the panel's OWN width. */
 @container panel (max-width: 300px) {
   .panel [data-prio="3"] { display: none !important; }
 }
 @container panel (max-width: 205px) {
   .panel [data-prio="2"] { display: none !important; }
 }
-/* шапка панели масштабируется от ширины контейнера, а не экрана */
+/* panel header scales from the container width, not the screen */
 @container panel (max-width: 330px) {
   .panel-head { font-size: clamp(8px, 3.1cqw, 11px); letter-spacing: 0.1em; gap: clamp(3px, 1.6cqw, 7px); padding: clamp(3px, 1.8cqw, 7px) clamp(4px, 2.4cqw, 10px); }
   .panel-head .ico { font-size: clamp(8px, 3.4cqw, 12px); }
@@ -320,8 +320,8 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 
 /* ------------------------------------------------------------------ adaptive
-   Четыре режима (Exercise §B) — числа синхронны с lib/layout.config.ts
-   M «Планшет»: 700–1099 или портрет ≥700                                */
+   Four modes (Exercise §B) — numbers in sync with lib/layout.config.ts
+   M «Tablet»: 700–1099 or portrait ≥700                                */
 @media (max-width: 1099px), (orientation: portrait) and (max-width: 1499px) {
   :root { --u: calc(100vw / 900); }
   html, body { overflow-x: hidden; }
@@ -329,7 +329,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   .panel-body { padding: calc(var(--u) * 12); }
 }
 
-/* S «Телефон»: <700 — формат 9:16, колонка, навигация отдельной строкой    */
+/* S «Phone»: <700 — 9:16 format, single column, nav on its own row    */
 @media (max-width: 699px) {
   :root { --u: calc(100vw / 430); }
   .topbar { padding: calc(var(--u) * 6) calc(var(--u) * 8); gap: calc(var(--u) * 8); flex-wrap: wrap; }
@@ -347,12 +347,12 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   .content { padding: calc(var(--u) * 6) calc(var(--u) * 6) calc(var(--u) * 4); }
   .foot { gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 6); flex-wrap: wrap; }
   .foot .disclaimer { flex: 1 1 100%; order: 3; }
-  /* AI Metrics — карусель с scroll-snap при свайпе (Exercise §B, режим S) */
+  /* AI Metrics — carousel with scroll-snap on swipe (Exercise §B, mode S) */
   .metrics { flex-direction: row !important; overflow-x: auto !important; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
   .metrics .mcard { min-width: 64%; scroll-snap-align: start; flex: 0 0 auto; }
 }
 
-/* короткий ландшафт (телефон поперёк): сжатая шапка, заголовок-подпись скрыта */
+/* short landscape (phone sideways): compact header, subtitle hidden */
 @media (max-height: 540px) and (orientation: landscape) and (min-width: 640px) {
   :root { --u: calc(100vh / 320); }
   .title-block { padding: calc(var(--u) * 2) 0 !important; }
@@ -362,7 +362,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 
 
-/* ПРИЁМ badge on the neural sphere (agent → core uplink) */
+/* RECV badge on the neural sphere (agent → core uplink) */
 .recv-badge {
   position: absolute; top: calc(var(--u) * 46); right: calc(var(--u) * 14);
   font-size: calc(var(--fs-xs) * 0.8); letter-spacing: 0.12em;
@@ -374,7 +374,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 .recv-badge.on.bull { color: var(--bull); border-color: var(--bull); box-shadow: 0 0 calc(var(--u) * 10) rgba(25, 245, 138, 0.5); }
 .recv-badge.on.bear { color: var(--bear); border-color: var(--bear); box-shadow: 0 0 calc(var(--u) * 10) rgba(255, 59, 92, 0.5); }
 
-/* ---------------- adaptive: language switcher RU / EN / UA (заголовки сняты выше — см. блок S) */
+/* ---------------- adaptive: language switcher UA / EN (headers removed above — see block S) */
 .lang { display: flex; gap: calc(var(--u) * 3); }
 .lang-btn {
   background: rgba(10,20,35,0.85); border: 1px solid var(--stroke); color: var(--dim);
@@ -389,10 +389,10 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 
 /* ---------------------------------------------------------- orbit apply (Exercise C2/E)
-   --arc-offset считает Orbit.tsx (шаг по дуге), здесь он применяется к карточке:
-   смещение ОТ шара: левая уходит влево, правая вправо, верх вверх, низ вниз.
-   Внутренний край (обращённый к шару) скруглён. Переход 300 мс — плавная
-   перестройка при смене режима/ресайзе, без «прыжка». */
+   --arc-offset is computed by Orbit.tsx (arc step), here it applies to the card:
+   offset AWAY from the sphere: left goes left, right goes right, top up, bottom down.
+   The inner edge (facing the sphere) is rounded. The 300ms transition is a smooth
+   re-layout on mode change/resize, without a "jump". */
 @property --arc-offset { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .dash-grid > .panel { transition: transform 0.3s ease, border-radius 0.3s ease; }
 [data-orbit="left"] {

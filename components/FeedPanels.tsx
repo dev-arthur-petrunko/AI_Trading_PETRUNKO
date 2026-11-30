@@ -8,11 +8,11 @@ import { hms, fmtPrice, fmtCompact, fmtPct, fmtQty, COLORS } from "@/lib/format"
 
 /** Intro overlay: line scan → panels reveal → sphere assembles from points. */
 export function IntroOverlay() {
-  const { intro } = useStore();
+  const { intro, t } = useStore();
   return (
     <div className={`intro ${intro ? "" : "done"}`} aria-hidden={!intro}>
       <div className="intro-line" />
-      <div className="intro-label mono">NEURAL CORE BOOTING · LOADING MARKET STRUCTURE</div>
+      <div className="intro-label mono">{t("intro")}</div>
       <Style>{`
         .intro-label {
           position: absolute; bottom: 12%; font-size: var(--fs-xs);
@@ -27,12 +27,12 @@ export function IntroOverlay() {
 
 /** LIVE FEED: newest events on top with typewriter effect, old ones fade. */
 export function LiveFeed({ max = 8 }: { max?: number }) {
-  const { events } = useStore();
+  const { events, t } = useStore();
   const shown = events.slice(0, max);
 
   return (
     <div className="feed scroll-thin">
-      {shown.length === 0 && <div className="empty mono">ожидание событий рынка…</div>}
+      {shown.length === 0 && <div className="empty mono">{t("feed.empty")}</div>}
       {shown.map((ev, i) => (
         <FeedRow key={ev.id} ev={ev} index={i} />
       ))}
@@ -45,6 +45,7 @@ export function LiveFeed({ max = 8 }: { max?: number }) {
 }
 
 function FeedRow({ ev, index }: { ev: FeedEvent; index: number }) {
+  const { t } = useStore();
   const color =
     ev.kind === "ai" ? COLORS.amber
     : ev.kind === "whale" ? COLORS.amber
@@ -56,9 +57,9 @@ function FeedRow({ ev, index }: { ev: FeedEvent; index: number }) {
 
   let text = "";
   if (ev.kind === "trade" || ev.kind === "whale") {
-    text = `${ev.sym} ${ev.side === "buy" ? "покупка" : "продажка"} ${fmtQty(ev.qty)} ≈ $${fmtCompact(ev.usd)} ${ev.side === "buy" ? "▲" : "▼"}`;
+    text = `${ev.sym} ${ev.side === "buy" ? t("feed.buy") : t("feed.sell")} ${fmtQty(ev.qty)} ≈ $${fmtCompact(ev.usd)} ${ev.side === "buy" ? "▲" : "▼"}`;
   } else if (ev.kind === "wall") {
-    text = `${ev.sym} стенка ${fmtPrice(ev.price, ev.sym)} на $${fmtCompact(ev.usd)} ${ev.side === "bid" ? "бул" : "мед"}`;
+    text = `${ev.sym} ${t("feed.wall")} ${fmtPrice(ev.price, ev.sym)} $${fmtCompact(ev.usd)} ${ev.side === "bid" ? "▲" : "▼"}`;
   } else {
     text = ev.text || "";
   }

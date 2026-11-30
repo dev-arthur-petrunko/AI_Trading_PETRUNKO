@@ -18,7 +18,7 @@ const TFS = ["1m", "5m", "1h", "1d"] as const;
 
 /** LIVE CANDLES: real-time Japanese candlesticks with a breathing last bar. */
 export function LiveCandles({ compact = false }: { compact?: boolean }) {
-  const { candles, tf, setTf, symbol, swapKey, reduced } = useStore();
+  const { candles, tf, setTf, symbol, swapKey, reduced, t } = useStore();
   const holder = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -124,7 +124,7 @@ export function LiveCandles({ compact = false }: { compact?: boolean }) {
           </button>
         ))}
         <span className="grow" />
-        <span className="mono cnt">{candles.length} свечей</span>
+        <span className="mono cnt">{candles.length} {t("lc.candles")}</span>
       </div>
       <div className="chart" ref={holder} />
       <Style>{`

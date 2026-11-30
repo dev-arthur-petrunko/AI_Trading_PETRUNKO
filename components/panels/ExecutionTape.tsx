@@ -7,7 +7,7 @@ import { COLORS, fmtPct, fmtQty, hms } from "@/lib/format";
 
 /** EXECUTION TAPE: last trades streaming in, buys green / sells red, flashes on entry. */
 export function ExecutionTape({ max = 8 }: { max?: number }) {
-  const { events, symbol } = useStore();
+  const { events, symbol, t } = useStore();
 
   const rows = useMemo(
     () => events.filter((e) => (e.kind === "trade" || e.kind === "whale") && e.price).slice(0, max),
@@ -17,14 +17,14 @@ export function ExecutionTape({ max = 8 }: { max?: number }) {
   return (
     <div className="tape">
       <div className="thead mono">
-        <span>ВРЕМЯ</span>
-        <span>ЦЕНА</span>
-        <span>ОБЪЁМ</span>
-        <span>$</span>
-        <span>СТОРОНА</span>
+        <span>{t("tape.time")}</span>
+        <span>{t("tape.price")}</span>
+        <span>{t("tape.qty")}</span>
+        <span>{t("tape.usd")}</span>
+        <span>{t("tape.side")}</span>
       </div>
       <div className="tbody scroll-thin">
-        {rows.length === 0 && <div className="empty mono">ожидание сделок…</div>}
+        {rows.length === 0 && <div className="empty mono">{t("tape.empty")}</div>}
         {rows.map((e, i) => {
           const buy = e.side === "buy";
           const color = buy ? COLORS.bull : COLORS.bear;
@@ -34,7 +34,7 @@ export function ExecutionTape({ max = 8 }: { max?: number }) {
               <span className="mono">{e.price!.toLocaleString("en-US", { maximumFractionDigits: 5 })}</span>
               <span className="mono">{fmtQty(e.qty)}</span>
               <span className="mono dim">{compact(e.usd ?? 0)}</span>
-              <span className="side">{buy ? "BUY ▲" : "SELL ▼"}</span>
+              <span className="side">{buy ? t("tape.buy") : t("tape.sell")}</span>
             </div>
           );
         })}

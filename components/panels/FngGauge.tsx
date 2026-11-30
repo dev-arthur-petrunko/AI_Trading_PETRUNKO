@@ -8,7 +8,7 @@ import { MoodSquad } from "@/components/panels/Agents";
 
 /** FEAR & GREED: semicircular gauge with a smoothly swinging needle. */
 export function FngGauge() {
-  const { fng } = useStore();
+  const { fng, t } = useStore();
   const value = fng?.value ?? 50;
   const [shown, setShown] = useState(50);
 
@@ -88,7 +88,7 @@ export function FngGauge() {
 
       <div className="legend mono" data-prio="3">
         <span className="bear">FEAR</span>
-        <span className="dim">страх ↔ жадность · обновлено {fng ? new Date(fng.updatedAt).toISOString().slice(5, 10) : "—"}</span>
+        <span className="dim">{t("fng.range")} · {t("common.update")} {fng ? new Date(fng.updatedAt).toISOString().slice(5, 10) : "—"}</span>
         <span className="bull">GREED</span>
       </div>
 
@@ -98,7 +98,7 @@ export function FngGauge() {
         .fng { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: calc(var(--u) * 3); }
         .gauge { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(var(--u) * 148); }
         .legend { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 0.76); letter-spacing: 0.06em; margin-top: calc(var(--u) * -2); }
-        /* компактная толпа в узкой панели */
+        /* compact crowd in a narrow panel */
         .fng .mood-squad { --ag-mini: calc(var(--u) * 17); margin-top: calc(var(--u) * 3); }
         .fng .ms-head { margin-bottom: calc(var(--u) * 3); font-size: calc(var(--fs-xs) * 0.74); gap: calc(var(--u) * 5); }
         .fng .ms-row { padding-top: calc(var(--u) * 9); gap: calc(var(--u) * 3); }

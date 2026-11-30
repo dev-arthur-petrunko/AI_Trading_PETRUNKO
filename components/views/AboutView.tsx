@@ -5,7 +5,7 @@ import { Style } from "@/components/Style";
 import { Panel } from "@/components/Panel";
 import { Disclaimer, EfoToggle } from "@/components/Chrome";
 
-/** О ПРОЕКТЕ: mission, method, sources, honesty rules, disclaimer. */
+/** ABOUT: mission, method, sources, honesty rules, disclaimer. */
 export function AboutView() {
   const { health, latencyMs, connected, t } = useStore();
 
@@ -14,55 +14,29 @@ export function AboutView() {
       <Panel title={t("ab.title")} icon="◇" delay={80} className="ab-main">
         <div className="cols scroll-thin">
           <section>
-            <h3>Что это</h3>
-            <p>
-              Образовательный дашборд-«пульт»: показывает, <b>с какой вероятностью</b> цена пойдёт вверх или
-              вниз, и <b>почему</b> — через поиск похожих моментов в истории рынка. Это не «предсказатель
-              будущего», а калькулятор вероятностей на публичных данных.
-            </p>
-            <h3>Как считает «мозг»</h3>
-            <ol>
-              <li>Окно последних свечей нормализуется в лог-возвраты (форма кривой, не доллары).</li>
-              <li>По всей истории ищутся похожие участки: косинус/корреляция Пирсона → уточнение DTW.</li>
-              <li>Топ-50 аналогов: что было после каждого? Доли «вверх/вниз/ flat» взвешены схожестью³.</li>
-              <li>Ансамбль: аналоги 50% + техника (RSI/MACD/Bollinger) 20% + микроструктура 20% + режим рынка 10%.</li>
-              <li>Честная проверка: walk-forward бэктест за последние 2 года — точность и калибровка на экране.</li>
-            </ol>
-            <h3>Правила честности</h3>
-            <ul>
-              <li>Прогноз — вероятность, а не гарантия. Никто не знает будущее.</li>
-              <li>Показываем историческую точность и калибровку, включая случаи, когда модель ошибалась.</li>
-              <li>При разногласии аналогов — сигнал тусклый и подпись <b>NO CLEAR EDGE</b>.</li>
-              <li>Текст-вывод собирается шаблоном только из рассчитанных чисел — ничего не выдумывается.</li>
-            </ul>
+            <h3>{t("ab.what")}</h3>
+            <p dangerouslySetInnerHTML={{ __html: t("ab.whatText") }} />
+            <h3>{t("ab.how")}</h3>
+            <ol dangerouslySetInnerHTML={{ __html: t("ab.howList") }} />
+            <h3>{t("ab.rules")}</h3>
+            <ul dangerouslySetInnerHTML={{ __html: t("ab.rulesList") }} />
           </section>
 
           <section>
-            <h3>Источники данных (только публичные, без ключей)</h3>
-            <ul>
-              <li><b>Binance</b>: WebSocket (kline/trade/depth) + REST /api/v3/klines — цифры в реальном времени.</li>
-              <li><b>Bybit</b>: API v5 (kline, publicTrade, orderbook) + funding rate / open interest — микроструктура.</li>
-              <li><b>CoinGecko</b>: резерв глубокой истории и ранг монет по капитализации.</li>
-              <li><b>TradingView</b>: только официальный виджет Advanced Chart и Lightweight Charts для графиков.
-                Парсинг данных TradingView запрещён их правилами и здесь не используется.</li>
-              <li>Fear & Greed: alternative.me (публичный API).</li>
-            </ul>
-            <h3>Архитектура</h3>
-            <p>
-              Браузер не ходит в биржи напрямую: прокси-сервер (Node.js) кеширует свечи в SQLite,
-              держит WebSocket-коннекторы с автопереключением Binance ↔ Bybit, а тяжёлый поиск аналогов
-              и бэктест выполняются в <b>worker-потоках</b>, чтобы интерфейс держал 60 FPS.
-            </p>
-            <h3>Текущее состояние стыка</h3>
+            <h3>{t("ab.sources")}</h3>
+            <ul dangerouslySetInnerHTML={{ __html: t("ab.sourcesList") }} />
+            <h3>{t("ab.arch")}</h3>
+            <p dangerouslySetInnerHTML={{ __html: t("ab.archText") }} />
+            <h3>{t("ab.status")}</h3>
             <div className="status mono">
-              <div><span className="dim">WebSocket:</span> <b className={connected ? "bull" : "amber"}>{connected ? "подключён" : "переподключение…"}</b></div>
-              <div><span className="dim">задержка клиент ↔ сервер:</span> <b className="cy">{latencyMs} мс</b></div>
-              <div><span className="dim">Binance:</span> <b className={health.alive.binance ? "bull" : "bear"}>{health.alive.binance ? "● доступен" : "● недоступен"}</b> <span className="dim">{health.latency.binance} мс</span></div>
-              <div><span className="dim">Bybit:</span> <b className={health.alive.bybit ? "bull" : "bear"}>{health.alive.bybit ? "● доступен" : "● недоступен"}</b> <span className="dim">{health.latency.bybit} мс</span></div>
-              <div><span className="dim">активный источник:</span> <b className="cy">{health.active.toUpperCase()}</b></div>
+              <div><span className="dim">WebSocket:</span> <b className={connected ? "bull" : "amber"}>{connected ? t("ui.wsConnected") : t("ui.wsReconnect")}</b></div>
+              <div><span className="dim">{t("ui.latency")}:</span> <b className="cy">{t("ui.ms", { n: latencyMs })}</b></div>
+              <div><span className="dim">Binance:</span> <b className={health.alive.binance ? "bull" : "bear"}>{health.alive.binance ? t("ui.alive") : t("ui.down")}</b> <span className="dim">{t("ui.ms", { n: health.latency.binance })}</span></div>
+              <div><span className="dim">Bybit:</span> <b className={health.alive.bybit ? "bull" : "bear"}>{health.alive.bybit ? t("ui.alive") : t("ui.down")}</b> <span className="dim">{t("ui.ms", { n: health.latency.bybit })}</span></div>
+              <div><span className="dim">{t("ab.activeSrc")}:</span> <b className="cy">{health.active.toUpperCase()}</b></div>
             </div>
             <div className="efo">
-              <span className="dim mono">Анимации тяжёлые? </span>
+              <span className="dim mono">{t("ab.heavy")} </span>
               <EfoToggle />
             </div>
           </section>

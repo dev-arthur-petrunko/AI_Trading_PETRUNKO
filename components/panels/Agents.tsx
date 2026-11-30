@@ -10,7 +10,7 @@ import { Style } from "@/components/Style";
  *  - green bulls / red bears, counts ∝ real probabilities;
  *  - each agent walks panel → panel (patrol), SCANS it (radar + reading with REAL
  *    numbers taken from that window), then TRANSMITS the packet along a cable to
- *    the central NEURAL SPHERE (core flashes + counter "ПРИЁМ");
+ *    the central NEURAL SPHERE (core flashes + counter "RECV");
  *  - agents EXCHANGE readings when they talk (speech = what THEY took from their
  *    current window), with a transparent dome of their own colour;
  *  - cables between agents (team/cross), gaze logic, hops, cursor tracking;
@@ -29,25 +29,26 @@ type Phase = "move" | "scan" | "rest";
 type ANode = { panel: string; phase: Phase; until: number; radar: string | null };
 
 const MAX_AGENTS = 10;
+/** HERO (spec v3): panels around the sphere + satellite cards — where the agents roam */
 export const PANEL_IDS = [
-  "g-price", "g-candles", "g-book", "g-fng", "g-metrics",
-  "g-sphere", "g-feed", "g-timeline", "g-fan", "g-tape",
+  "g-sphere", "g-book", "g-fng", "g-fan", "g-timeline",
+  "sat-fan", "sat-risk", "sat-top3", "sat-hit", "sat-feed",
 ];
 
-const BULL_PREF = ["g-price", "g-candles", "g-tape", "g-fan", "g-metrics", "g-sphere", "g-timeline"];
-const BEAR_PREF = ["g-book", "g-feed", "g-fng", "g-timeline", "g-sphere", "g-fan", "g-tape"];
+const BULL_PREF = ["g-fan", "sat-fan", "sat-top3", "sat-hit", "g-sphere", "g-timeline"];
+const BEAR_PREF = ["g-book", "g-fng", "sat-risk", "sat-feed", "g-sphere", "g-timeline"];
 
 const RADAR: Record<string, string> = {
-  "g-price": "⌁ PRICE SCAN",
-  "g-candles": "⌁ CANDLE SCAN",
+  "g-sphere": "⌁ CORE SYNC",
   "g-book": "⌁ DEPTH SCAN",
   "g-fng": "⌁ MOOD SCAN",
-  "g-metrics": "⌁ RSI/MACD SCAN",
-  "g-sphere": "⌁ CORE SYNC",
-  "g-feed": "⌁ EVENT SCAN",
-  "g-timeline": "⌁ ANALOG SCAN",
   "g-fan": "⌁ FAN SCAN",
-  "g-tape": "⌁ TAPE SCAN",
+  "g-timeline": "⌁ ANALOG SCAN",
+  "sat-fan": "⌁ FAN Q SCAN",
+  "sat-risk": "⌁ RISK SCAN",
+  "sat-top3": "⌁ MATCH SCAN",
+  "sat-hit": "⌁ HITRATE SCAN",
+  "sat-feed": "⌁ EVENT SCAN",
 };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -107,19 +108,20 @@ type Ctx = {
   lastEvent?: string;
 };
 
-function readingsOf(c: Ctx): Record<string, string> {
+function readingsOf(c: Ctx, t: T): Record<string, string> {
   const sign = (c.imb ?? 0) >= 0 ? "+" : "";
+  const top = c.bestLabel ? `${t("ag.analog")} ${c.bestLabel} ${pct0(c.bestSim)}` : t("an.empty");
   return {
-    "g-price": `$${fmtPrice(c.price, c.symbol)} · 24ч ${fmtPct((c.chg ?? 0) / 100)}`,
-    "g-candles": `${c.tf} · ${c.candles} свечей`,
-    "g-book": `дисбаланс ${sign}${((c.imb ?? 0) * 100).toFixed(0)}% ${sign === "+" ? "bid" : "ask"}`,
+    "g-book": t("ag.imbalance", { v: `${sign}${((c.imb ?? 0) * 100).toFixed(0)}%`, s: sign === "+" ? "bid" : "ask" }),
     "g-fng": c.fngV !== undefined ? `F&G ${c.fngV} · ${c.fngL ?? ""}` : "F&G …",
-    "g-metrics": `RSI ${c.rsi.toFixed(0)} · conf ${pct0(c.conf)}`,
-    "g-sphere": `P↑ ${pct0(c.probUp)} → ядро`,
-    "g-feed": c.lastEvent ?? "ожидание событий",
-    "g-timeline": c.bestLabel ? `аналог ${c.bestLabel} ${pct0(c.bestSim)}` : "поиск аналогов…",
-    "g-fan": `медиана ${fmtPct(c.med7)}`,
-    "g-tape": c.lastEvent ?? "ожидание сделок",
+    "g-fan": t("ag.median7", { v: fmtPct(c.med7) }),
+    "g-timeline": top,
+    "g-sphere": t("ag.core", { v: pct0(c.probUp) }),
+    "sat-fan": `P50 ${fmtPct(c.med7)} · conf ${pct0(c.conf)}`,
+    "sat-risk": c.lastEvent ? t("ag.risk", { e: c.lastEvent }) : t("ag.fundingImb"),
+    "sat-top3": top,
+    "sat-hit": `RSI ${c.rsi.toFixed(0)} · hit…`,
+    "sat-feed": c.lastEvent ?? t("feed.empty"),
   };
 }
 
@@ -188,8 +190,10 @@ export function Agent({
 
 // ---------------------------------------------------------------- roaming swarm (dashboard overlay)
 
+type T = (key: any, ...args: any[]) => string;
+
 export function DashboardAgents() {
-  const { forecast, events, symbol, tf, candles, depth, fng, stats, reduced, eco } = useStore();
+  const { forecast, events, symbol, tf, candles, depth, fng, stats, reduced, eco, t } = useStore();
   const calm = reduced || eco;
 
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -344,9 +348,9 @@ export function DashboardAgents() {
     if (!r || !from || from.x < 0) return;
     const c = countsRef.current;
     const side: Side = i < c.bull ? "bull" : "bear";
-    const rd = readingsOf(ctxRef.current);
+    const rd = readingsOf(ctxRef.current, t);
     const label = (rd[panel] || "").slice(0, 26);
-    const id = ++packetSeq.current; // монотонный id → ключи всегда уникальны
+    const id = ++packetSeq.current; // monotonic id → keys always unique
     setPackets((ps) => [
       ...ps.slice(-6),
       { id, x: from.x, y: from.y, tx: r.x + r.w * (0.3 + Math.random() * 0.4), ty: r.y + r.h * (0.3 + Math.random() * 0.4), color: side === "bull" ? COLORS.bull : COLORS.bear, label, panel },
@@ -357,10 +361,10 @@ export function DashboardAgents() {
     after(1150, () => setPackets((ps) => ps.filter((p) => p.id !== id)));
   };
 
-  // ---- core → AI Metrics: fly a packet from the sphere rect into the metrics rect ----
+  // ---- core → first metric card: fly a packet from the sphere into mc-prob ----
   const emitCore = (label: string) => {
     const sph = rectsRef.current["g-sphere"];
-    const met = rectsRef.current["g-metrics"];
+    const met = rectsRef.current["mc-prob"];
     if (!sph || !met) return;
     const id = ++packetSeq.current;
     setPackets((ps) => [
@@ -373,7 +377,7 @@ export function DashboardAgents() {
         ty: met.y + met.h * 0.4,
         color: COLORS.cyan,
         label,
-        panel: "g-metrics",
+        panel: "mc-prob",
       },
     ]);
     after(1500, () => setPackets((ps) => ps.filter((p) => p.id !== id)));
@@ -403,7 +407,7 @@ export function DashboardAgents() {
       const now = Date.now();
       const c = countsRef.current;
       const total = c.bull + c.bear;
-      const rd = readingsOf(ctxRef.current);
+      const rd = readingsOf(ctxRef.current, t);
 
       setLinks((ls) => ls.filter((l) => now - l.born < 2400));
       if (dialogRef.current && now - dialogRef.current.born > 3600) setDialog(null);
@@ -476,12 +480,12 @@ export function DashboardAgents() {
         const idx = Math.floor(Math.random() * total);
         const side: Side = idx < c.bull ? "bull" : "bear";
         const text = !f
-          ? "⌁ анализ…"
+          ? `⌁ ${t("ag.analyzing")}`
           : side === "bull"
-            ? pick([`P↑ ${pct0(f.probUp)}`, f.best ? `аналог ${pct0(f.best.sim)}` : "⌁ …", `Δ7д ${sgn(f.medianMove?.d7)}`])
+            ? pick([`P↑ ${pct0(f.probUp)}`, f.best ? `${t("ag.analog")} ${pct0(f.best.sim)}` : "⌁ …", `${t("ag.d7")} ${sgn(f.medianMove?.d7)}`])
             : pick([`P↓ ${pct0(f.probDown)}`, `σ ${sgn(f.spread?.d7)}`, `flat ${pct0(f.probFlat)}`]);
         setThought({ idx, text, tok: now });
-        after(1900, () => setThought((t) => (t && t.tok === now ? null : t)));
+        after(1900, () => setThought((th) => (th && th.tok === now ? null : th)));
       }
       void rd;
     };
@@ -489,7 +493,7 @@ export function DashboardAgents() {
     const id = setInterval(tick, 750);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calm, ready]);
+  }, [calm, ready, t]);
 
   // ---- hops on trades/walls (from live feed) ----------------------------
   const hopSide = (side: Side) => {
@@ -655,10 +659,10 @@ export function DashboardAgents() {
       {sph && (
         <>
           <div className="oflag f-bull mono" style={{ left: sph.x + 8, top: sph.y + 8 }}>
-            <b>BULL-АГЕНТЫ</b><i>▲ {pct0(forecast?.probUp)}</i><s>{counts.bull}</s>
+            <b>{t("agents.bull")}</b><i>▲ {pct0(forecast?.probUp)}</i><s>{counts.bull}</s>
           </div>
           <div className="oflag f-bear mono" style={{ right: "auto", left: sph.x + sph.w - 178, top: sph.y + sph.h - 34 }}>
-            <b>BEAR-АГЕНТЫ</b><i>▼ {pct0(forecast?.probDown)}</i><s>{counts.bear}</s>
+            <b>{t("agents.bear")}</b><i>▼ {pct0(forecast?.probDown)}</i><s>{counts.bear}</s>
           </div>
         </>
       )}
@@ -695,7 +699,7 @@ export function DashboardAgents() {
 // ---------------------------------------------------------------- mini squad (Fear & Greed)
 
 export function MoodSquad() {
-  const { fng, reduced, eco, forecast } = useStore();
+  const { fng, reduced, eco, forecast, t } = useStore();
   const calm = reduced || eco;
   const v = fng?.value ?? 50;
   const total = 6;
@@ -738,21 +742,21 @@ export function MoodSquad() {
       const line = !f
         ? "⌁ …"
         : a < bullN
-          ? pick([`P↑ ${pct0(f.probUp)}`, `Δ7д ${sgn(f.medianMove?.d7)}`, `F&G ${v}`])
+          ? pick([`P↑ ${pct0(f.probUp)}`, `${t("ag.d7")} ${sgn(f.medianMove?.d7)}`, `F&G ${v}`])
           : pick([`P↓ ${pct0(f.probDown)}`, `FLAT ${pct0(f.probFlat)}`, `F&G ${v}`]);
       setDialog({ a, b, line });
       setTimeout(() => setDialog(null), 2600);
     }, 900);
 
     return () => { clearInterval(eyes); clearInterval(talk); };
-  }, [calm, dialog, bullN, v]);
+  }, [calm, dialog, bullN, v, t]);
 
   const cx = (i: number) => ((i + 0.5) / total) * 100;
 
   return (
     <div className={`mood-squad mono${calm ? " calm" : ""}`}>
       <div className="ms-head">
-        <span className="dim">ТОЛПА · F&G</span>
+        <span className="dim">{t("ag.crowd")}</span>
         <span className={`ms-v ${bullN >= 3 ? "bull" : "bear"}`}>{v}</span>
         <span className="dim">{fng?.label ?? "…"}</span>
       </div>

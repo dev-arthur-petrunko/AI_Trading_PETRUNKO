@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useStore } from "@/lib/store";
 
 /** Official TradingView Advanced Chart widget (allowed embed; data is NOT parsed). */
 export function TradingViewWidget({ symbol = "BINANCE:BTCUSDT" }: { symbol?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { lang } = useStore();
 
   useEffect(() => {
     const el = ref.current;
@@ -28,7 +30,7 @@ export function TradingViewWidget({ symbol = "BINANCE:BTCUSDT" }: { symbol?: str
       timezone: "Etc/UTC",
       theme: "dark",
       style: "1",
-      locale: "ru_RU",
+      locale: lang === "uk" ? "uk" : "en",
       backgroundColor: "rgba(5, 10, 18, 1)",
       gridColor: "rgba(27, 58, 92, 0.35)",
       hide_side_toolbar: false,
@@ -42,7 +44,7 @@ export function TradingViewWidget({ symbol = "BINANCE:BTCUSDT" }: { symbol?: str
     return () => {
       el.innerHTML = "";
     };
-  }, [symbol]);
+  }, [symbol, lang]);
 
   return <div ref={ref} style={{ height: "100%", width: "100%" }} />;
 }

@@ -35,7 +35,7 @@ export function useAiState() {
   return st;
 }
 
-/** Собирает вход для AI-движка из текущего состояния дашборда + базы. */
+/** Builds the AI-engine input from the current dashboard state + DB. */
 export function useAiInput(): AiInput | null {
   const { symbol, stats, forecast, depth, fng, backtest } = useStore();
   const st = useAiState();
@@ -63,11 +63,12 @@ export function useAiInput(): AiInput | null {
   };
 }
 
-/** Панель AI-движка: подключён ли код + вердикт. Общая для окна AI и Прогнозов. */
+/** AI engine panel: is the code connected + the verdict. Shared by the AI window and Forecasts. */
 export function AiEnginePanel() {
   const input = useAiInput();
   const st = useAiState();
   const [verdict, setVerdict] = useState<AiVerdict | null>(null);
+  const { t } = useStore();
 
   useEffect(() => {
     if (!input) return;
@@ -84,25 +85,25 @@ export function AiEnginePanel() {
     <div className="aieng">
       {!ready && (
         <div className="stub mono">
-          <div className="stub-h">AI-КОД НЕ ПОДКЛЮЧЁН</div>
+          <div className="stub-h">{t("ai.notConnected")}</div>
           <p>
-            Место под твой код: <b>components/ai/engine.ts</b> → <b>runAI()</b>.
-            Промт и формат полей: <b>docs/AI_DATA.md</b>.
+            {t("ai.howToConnect")} <b>components/ai/engine.ts</b> → <b>runAI()</b>.
+            {" "}{t("ai.promptRef")}
           </p>
           <p className="dim">
-            Материал для анализа уже копится:{" "}
+            {t("ai.material")}{" "}
             {st ? (
               <>
-                часовых <b className="cy">{st.hourly.count}</b> · суток{" "}
-                <b className="cy">{st.fullDays}</b> полных · месяцев{" "}
+                {t("ai.hourlyPts")} <b className="cy">{st.hourly.count}</b> · {t("ai.days")}{" "}
+                <b className="cy">{st.fullDays}</b> {t("ai.daysIn")} · {t("ai.monthsN")}{" "}
                 <b className="cy">{st.monthly.count}</b>
               </>
             ) : (
-              "загрузка…"
+              t("common.loading")
             )}
           </p>
           <p className="dim">
-            Следующий часовой снимок:{" "}
+            {t("ai.nextSnapshot")}{" "}
             <b className="amber">
               {st ? new Date(st.nextHourAt).toISOString().slice(11, 16) + " UTC" : "…"}
             </b>
@@ -114,7 +115,7 @@ export function AiEnginePanel() {
         <div className="vd">
           <div className="vd-top mono">
             <span className={`vd-tag v-${verdict.verdict.toLowerCase()}`}>{verdict.verdict}</span>
-            <span className="vd-conf">уверенность {Math.round(verdict.confidence)}%</span>
+            <span className="vd-conf">{t("fc.conf")} {Math.round(verdict.confidence)}%</span>
           </div>
           <p className="vd-sum">{verdict.summary}</p>
           <div className="vd-tags mono">
@@ -148,7 +149,7 @@ const aiEngCss = `
 `;
 
 /** ============================================================
- * ОКНО «AI» — состояние базы накопления + история для анализа.
+ * “AI” window — DB accumulation state + history for analysis.
  * ============================================================ */
 export function AiView() {
   const { symbol, swapKey, t } = useStore();
@@ -182,10 +183,10 @@ export function AiView() {
   }, [symbol, swapKey]);
 
   const counts = [
-    { k: "ЧАСОВЫХ СНИМКОВ", v: st?.hourly.count ?? "…", sub: st ? `след. ${new Date(st.nextHourAt).toISOString().slice(11, 16)} UTC` : "" },
-    { k: "ПОЛНЫХ СУТОК", v: st?.fullDays ?? "…", sub: st ? `дней в базе ${st.daily.count}` : "" },
-    { k: "МЕСЯЦЕВ", v: st?.monthly.count ?? "…", sub: st ? `период ${st.monthly.first ?? "—"} → ${st.monthly.last ?? "—"}` : "" },
-    { k: "МОНЕТ", v: st ? Object.keys(st.perSymbol).length : "…", sub: symbol },
+    { k: t("ai.hourly"), v: st?.hourly.count ?? "…", sub: st ? `${t("ai.next")} ${new Date(st.nextHourAt).toISOString().slice(11, 16)} UTC` : "" },
+    { k: t("ai.fullDays"), v: st?.fullDays ?? "…", sub: st ? `${t("ai.daysIn")} ${st.daily.count}` : "" },
+    { k: t("ai.monthly"), v: st?.monthly.count ?? "…", sub: st ? `${t("ai.period")} ${st.monthly.first ?? "—"} → ${st.monthly.last ?? "—"}` : "" },
+    { k: t("ai.symbols"), v: st ? Object.keys(st.perSymbol).length : "…", sub: symbol },
   ];
 
   return (
@@ -201,9 +202,7 @@ export function AiView() {
           ))}
         </div>
         <p className="note mono dim">
-          Логика: каждый час фиксируется снимок (прогноз + метрики + бэктест) → за сутки складывается
-          суточная сводка → за месяц месячная. Чем дольше работает — тем глубже материал для AI.
-          Подробно: <b className="cy">docs/AI_DATA.md</b>
+          {t("ai.note")}
         </p>
       </Panel>
 
@@ -211,13 +210,13 @@ export function AiView() {
         <AiEnginePanel />
       </Panel>
 
-      <Panel title={`Почасовая кривая ${symbol} · вероятность роста`} icon="∿" delay={240} className="ai-chart">
-        <HourlyChart rows={hourly} />
+      <Panel title={`${t("ai.curveTitle")} · ${symbol}`} icon="∿" delay={240} className="ai-chart">
+        <HourlyChart rows={hourly} t={t} />
       </Panel>
 
       <Panel title={t("ai.dailyTitle")} icon="▤" delay={320} className="ai-daily" flush>
         <div className="tbl scroll-thin mono">
-          <div className="h"><span>СУТКИ</span><span>N</span><span>P↑</span><span>CONF</span><span>ЦЕНА</span><span>HIT</span></div>
+          <div className="h"><span>{t("ai.colDay")}</span><span>{t("ai.colN")}</span><span>{t("ai.colPup")}</span><span>{t("ai.colConf")}</span><span>{t("ai.colPrice")}</span><span>{t("ai.colHit")}</span></div>
           {daily.map((d) => (
             <div className="r" key={d.day}>
               <span className="cy">{d.day.slice(5)}</span>
@@ -228,13 +227,13 @@ export function AiView() {
               <span className="dim">{d.hitRate != null ? Math.round(d.hitRate * 100) + "%" : "—"}</span>
             </div>
           ))}
-          {!daily.length && <div className="empty">ожидание суток…</div>}
+          {!daily.length && <div className="empty">{t("ai.emptyWait")}</div>}
         </div>
       </Panel>
 
       <Panel title={t("ai.monthlyTitle")} icon="▦" delay={400} className="ai-monthly" flush>
         <div className="tbl scroll-thin mono">
-          <div className="h"><span>МЕСЯЦ</span><span>ДНЕЙ</span><span>P↑</span><span>ЦЕНА</span><span>HIT</span></div>
+          <div className="h"><span>{t("ai.colMonth")}</span><span>{t("ai.colDays")}</span><span>{t("ai.colPup")}</span><span>{t("ai.colPrice")}</span><span>{t("ai.colHit")}</span></div>
           {monthly.map((m) => (
             <div className="r" key={m.month}>
               <span className="cy">{m.month}</span>
@@ -244,7 +243,7 @@ export function AiView() {
               <span className="dim">{m.hitRate != null ? Math.round(m.hitRate * 100) + "%" : "—"}</span>
             </div>
           ))}
-          {!monthly.length && <div className="empty">ожидание месяцев…</div>}
+          {!monthly.length && <div className="empty">{t("ai.emptyWait")}</div>}
         </div>
       </Panel>
 
@@ -265,8 +264,8 @@ type Snapshot = {
 type DailyRow = { day: string; n: number; probUpAvg: number; confAvg: number; priceClose: number | null; hitRate: number | null };
 type MonthlyRow = { month: string; days: number; n: number; probUpAvg: number; priceClose: number | null; hitRate: number | null };
 
-function HourlyChart({ rows }: { rows: Snapshot[] }) {
-  if (!rows.length) return <div className="empty mono">ожидание часовых снимков…</div>;
+function HourlyChart({ rows, t }: { rows: Snapshot[]; t: (k: any, ...a: any[]) => string }) {
+  if (!rows.length) return <div className="empty mono">{t("ai.curveEmpty")}</div>;
   const W = 600, H = 170;
   const pts = rows.map((r, i) => ({ x: (i / Math.max(1, rows.length - 1)) * W, v: r.probUp }));
   const toY = (v: number) => H - 10 - ((v - 0.3) / 0.4) * (H - 20); // 0.3..0.7 → 0..H
@@ -282,8 +281,9 @@ function HourlyChart({ rows }: { rows: Snapshot[] }) {
         <circle cx={pts[pts.length - 1].x} cy={toY(clamp01(last.probUp))} r="4" fill={COLORS.cyan} />
       </svg>
       <div className="hc-note mono dim">
-        вероятность роста ≥50% в <b className="cy">{Math.round(above * 100)}%</b> часов ·
-        последний снимок {fmtPct(last.probUp, 0)} (conf {Math.round((last.confidence ?? 0) * 100)}%) ·{" "}
+        {t("ai.curveNote")} ·{" "}
+        {t("ai.hourlyPts")} ≥50%: <b className="cy">{Math.round(above * 100)}%</b> ·{" "}
+        {t("ai.next")} {fmtPct(last.probUp, 0)} (conf {Math.round((last.confidence ?? 0) * 100)}%) ·{" "}
         {new Date(last.ts).toISOString().slice(0, 16).replace("T", " ")} UTC
       </div>
       <Style>{`

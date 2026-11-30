@@ -103,7 +103,7 @@ export async function deepHistoryLoop(log = console.log, onBatch = () => {}) {
     }
     await sleep(5000);
   }
-  log("[history] deep crawl complete (упёрлись в листинг биржи)");
+  log("[history] deep crawl complete (hit the exchange listing)");
 }
 
 /** Incremental top-up of the newest candles for a timeframe. */

@@ -490,19 +490,19 @@ export function buildForecast(candles: Candle[], opts: ForecastOptions = {}): Fo
 
 /** Human-readable summary assembled strictly from computed numbers. */
 export function buildSummaryText(sym: string, f: Forecast | null, riskNote?: string): string {
-  if (!f || !f.best) return `${sym}: недостаточно данных для поиска аналогов.`;
+  if (!f || !f.best) return `${sym}: not enough data to search for analogs.`;
   const s = f.best;
   const s2 = f.second;
-  const names = s2 ? `${s.label} и ${s2.label}` : s.label;
+  const names = s2 ? `${s.label} and ${s2.label}` : s.label;
   const sims = s2
-    ? `${Math.round(s.sim * 100)}% и ${Math.round(s2.sim * 100)}%`
+    ? `${Math.round(s.sim * 100)}% and ${Math.round(s2.sim * 100)}%`
     : `${Math.round(s.sim * 100)}%`;
-  const part = `${f.summary.upCount} из ${f.summary.count}`;
-  const dir = f.probUp >= f.probDown ? "рост" : "падение";
-  const risk = riskNote ? ` Риск: ${riskNote}.` : "";
+  const part = `${f.summary.upCount} of ${f.summary.count}`;
+  const dir = f.probUp >= f.probDown ? "up" : "down";
+  const risk = riskNote ? ` Risk: ${riskNote}.` : "";
   return (
-    `Рынок похож на ${names} (схожесть ${sims}). ` +
-    `В ${part} таких случаев цена шла в направлении ${dir} за ${f.summary.nDays} дн.${risk}`
+    `The market resembles ${names} (similarity ${sims}). ` +
+    `In ${part} of such cases the price moved ${dir} over ${f.summary.nDays} days.${risk}`
   );
 }
 
@@ -515,7 +515,7 @@ export type BacktestCfg = {
   top?: number;
   minConfidence?: number;
   bpd?: number;
-  years?: number; // evaluate only the most recent N years (spec: "последние 2 года")
+  years?: number; // evaluate only the most recent N years (spec: "last 2 years")
 };
 
 export type CalRow = { lo: number; hi: number; predicted: number; realized: number; n: number };
@@ -558,7 +558,7 @@ export function emptyBacktest(): BacktestResult {
     calibration: [],
     series: [],
     equity: { strategy: 1, hold: 1 },
-    note: "Расчёт выполняется…",
+    note: "Computing…",
   };
 }
 
@@ -574,7 +574,7 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
   const W = Math.round(clamp(cfg.windowLen ?? 720, 60, 720));
   const hDays = cfg.horizonDays || pickHorizonDays(closes.length, W, bpd);
   if (!hDays) {
-    res.note = "Недостаточно истории для бэктеста.";
+    res.note = "Not enough history for a backtest.";
     return res;
   }
   const Hb = hDays * bpd;
@@ -588,7 +588,7 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
   const firstPos = Math.max(W + 10, closes.length - 1 - Hb - spanBars);
   const lastPos = closes.length - 1 - Hb;
   if (lastPos <= firstPos + 8) {
-    res.note = "Недостаточно истории для бэктеста.";
+    res.note = "Not enough history for a backtest.";
     return res;
   }
   const spacing = (lastPos - firstPos) / (A - 1);
@@ -699,13 +699,13 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
   res.series = series;
   res.equity = { strategy: eqS, hold: eqH };
   res.note =
-    `Walk-forward: ${res.n} сигналов за ${new Date(res.from).toLocaleDateString("en-US")} — ` +
-    `${new Date(res.to).toLocaleDateString("en-US")}, горизонт ${hDays} д., ` +
-    `окно ${W} свечей, порог уверенности ${(minConf * 100).toFixed(0)}%. ` +
-    `Точность по всем сигналам: ${(res.hitRateAll * 100).toFixed(1)}%, ` +
-    `только уверенные: ${(res.hitRateTaken * 100).toFixed(1)}% (покрытие ${(res.coverage * 100).toFixed(0)}%), ` +
-    `всегда-в-верх: ${(res.baselineUp * 100).toFixed(1)}%. ` +
-    `Микроструктура в истории недоступна — её вес честно перераспределён. ` +
-    `Окно подобрано на валидационной выборке, поэтому оценка может быть оптимистичной.`;
+    `Walk-forward: ${res.n} signals from ${new Date(res.from).toLocaleDateString("en-US")} — ` +
+    `${new Date(res.to).toLocaleDateString("en-US")}, horizon ${hDays} d, ` +
+    `window ${W} candles, confidence threshold ${(minConf * 100).toFixed(0)}%. ` +
+    `Accuracy over all signals: ${(res.hitRateAll * 100).toFixed(1)}%, ` +
+    `confident only: ${(res.hitRateTaken * 100).toFixed(1)}% (coverage ${(res.coverage * 100).toFixed(0)}%), ` +
+    `always-up baseline: ${(res.baselineUp * 100).toFixed(1)}%. ` +
+    `Microstructure is unavailable historically — its weight is honestly re-allocated. ` +
+    `The window was tuned on a validation set, so the estimate may be optimistic.`;
   return res;
 }

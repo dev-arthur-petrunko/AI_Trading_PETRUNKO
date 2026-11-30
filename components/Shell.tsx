@@ -38,7 +38,7 @@ function Backdrop() {
   );
 }
 
-/** Правая дуга орбиты (ТЗ v3 §B2): мини-Fan, риски, топ-3, hit-rate, лента. */
+/** Right arc of the orbit (spec v3 §B2): mini-Fan, risks, top-3, hit-rate, feed. */
 function HeroRightCards() {
   const { forecast, backtest, depth, fng, symbol, t } = useStore();
 
@@ -46,8 +46,8 @@ function HeroRightCards() {
   const m7 = forecast?.medianMove?.d7;
   const spread = forecast?.spread?.d7 ?? 0.02;
   const risk = [
-    { n: "Funding", v: forecast?.micro?.funding !== undefined ? `${(forecast.micro.funding * 100).toFixed(4)}%` : "—" },
-    { n: "Дисбаланс", v: depth ? `${depth.imbalance >= 0 ? "+" : ""}${(depth.imbalance * 100).toFixed(1)}%` : "—" },
+    { n: t("fc.risk1"), v: forecast?.micro?.funding !== undefined ? `${(forecast.micro.funding * 100).toFixed(4)}%` : "—" },
+    { n: t("sat.imbalance"), v: depth ? `${depth.imbalance >= 0 ? "+" : ""}${(depth.imbalance * 100).toFixed(1)}%` : "—" },
     { n: "F&G", v: fng ? String(fng.value) : "—" },
   ];
   const top3 = (forecast?.analogs ?? []).slice(0, 3);
@@ -69,7 +69,7 @@ function HeroRightCards() {
 
       <ArcCard id="sat-top3" className="mr-3" label={t("sat.top3")} sub={symbol} accent={COLORS.bull}>
         <div className="sat-rows mono">
-          {top3.length === 0 && <div className="sat-row dim">поиск аналогов…</div>}
+          {top3.length === 0 && <div className="sat-row dim">{t("an.empty")}</div>}
           {top3.map((a, i) => (
             <div className="sat-row" key={i}>
               <span className="dim">{a.label}</span>
@@ -81,16 +81,16 @@ function HeroRightCards() {
         </div>
       </ArcCard>
 
-      <ArcCard id="sat-hit" className="mr-4" label={t("sat.hit")} sub="2 года · walk-forward"
+      <ArcCard id="sat-hit" className="mr-4" label={t("sat.hit")} sub={t("sat.hitSub")}
         accent="#2DD4FF"
         value={backtest?.taken ? `${(backtest.hitRateTaken * 100).toFixed(1)}%` : "—"}>
         <div className="sat-rows mono">
           <div className="sat-row">
-            <span className="dim">покрытие</span>
+            <span className="dim">{t("bt.coverage")}</span>
             <b>{backtest ? `${(backtest.coverage * 100).toFixed(0)}% (${backtest.taken})` : "—"}</b>
           </div>
           <div className="sat-row">
-            <span className="dim">vs «всегда вверх»</span>
+            <span className="dim">{t("sat.vsBase")}</span>
             <b>{backtest ? fmtPct((backtest.hitRateAll - backtest.baselineUp), 1) : "—"}</b>
           </div>
         </div>
@@ -104,14 +104,14 @@ function HeroRightCards() {
         .sat-rows { display: flex; flex-direction: column; gap: calc(var(--u) * 2); font-size: calc(var(--fs-xs) * 0.9); }
         .sat-row { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); line-height: 1.35; }
         .sat-row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        /* мини-Fan: клин 10/50/90 на всю ширину карточки */
+        /* mini-Fan: 10/50/90 wedge across the card */
         .mf { display: block; width: 100%; height: calc(var(--u) * 26); }
       `}</Style>
     </>
   );
 }
 
-/** Мини-веер прогноза (§B2 правая дуга): клин от 0 до p10/p50/p90. */
+/** Mini forecast fan (§B2 right arc): wedge from 0 to p10/p50/p90. */
 function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
   const W = 240, H = 26, MID = H / 2;
   const lim = Math.max(Math.abs(p10), Math.abs(p90), 0.005);
@@ -127,8 +127,11 @@ function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
   );
 }
 
-/** HERO (ТЗ v3 §A): TopBar(липкий) + заголовок + пилюли + лента цены + орбита + ↓. */
+/** HERO (spec v3 §A): sticky TopBar + title + pills + price strip +
+ *  orbit: sphere in the CENTER, order book / F&G (left) and fan / timeline (right),
+ *  metric cards — far left column, satellites — far right + below. */
 function HeroOrbit() {
+  const { t } = useStore();
   return (
     <section className="hero" id="sec-hero">
       <TitleBlock />
@@ -137,14 +140,26 @@ function HeroOrbit() {
       <div className="dash-grid orbit-grid">
         <OrbitLayer />
         <MetricCards />
-        <Panel title="Neural Sphere · исторические аналоги" icon="◉" delay={500} className="g-sphere">
+        <Panel title={t("p.book")} icon="⇅" delay={140} className="g-book">
+          <OrderBook />
+        </Panel>
+        <Panel title={t("p.fng")} icon="◔" delay={220} className="g-fng">
+          <FngGauge />
+        </Panel>
+        <Panel title={t("p.sphere")} icon="◉" delay={500} className="g-sphere">
           <NeuralSphere />
+        </Panel>
+        <Panel title={t("p.fan")} icon="✳" delay={300} className="g-fan">
+          <ForecastFan />
+        </Panel>
+        <Panel title={t("p.timeline")} icon="▤" delay={380} className="g-timeline">
+          <AnalogTimeline />
         </Panel>
         <HeroRightCards />
         <DashboardAgents />
         <Style>{heroCss}</Style>
       </div>
-      <a className="more mono" href="#sec-market" aria-label="К разделу «Рынок»">
+      <a className="more mono" href="#sec-events" aria-label={t("sc.eventsAria")}>
         <span className="arr">↓</span>
         <span className="lbl">{useHeroMoreLabel()}</span>
       </a>
@@ -152,7 +167,7 @@ function HeroOrbit() {
   );
 }
 
-// маленький хак: label нужен внутри Style-независимого компонента, тянем через стор
+// small hack: the label is needed inside a Style-independent component — pull it via the store
 function useHeroMoreLabel() {
   const { t } = useStore();
   return t("hero.more");
@@ -162,7 +177,7 @@ const heroCss = `
 .orbit-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(18, minmax(0, 1fr));
   grid-template-rows: repeat(6, minmax(0, 1fr));
   gap: calc(var(--u) * 8);
   flex: 1;
@@ -170,22 +185,27 @@ const heroCss = `
   transition: grid-template-columns 0.3s ease, grid-template-rows 0.3s ease;
 }
 .orbit-grid > .panel, .orbit-grid > .mc-sat { min-width: 0; min-height: 0; }
-/* шар в центре, карточки-спутники по дугам слева (6 метрик) и справа (5 карточек) */
-.orbit-grid > .g-sphere { grid-column: 3 / span 8; grid-row: 1 / -1; }
-/* правая дуга (§B2) */
-.orbit-grid > .mr-1 { grid-column: 11 / span 2; grid-row: 1; }
-.orbit-grid > .mr-2 { grid-column: 11 / span 2; grid-row: 2; }
-.orbit-grid > .mr-3 { grid-column: 11 / span 2; grid-row: 3; }
-.orbit-grid > .mr-4 { grid-column: 11 / span 2; grid-row: 4; }
-.orbit-grid > .mr-5 { grid-column: 11 / span 2; grid-row: 5 / span 2; }
+/* CENTER — the sphere; around it panels, metrics (1-2) and satellites (17-18) at the edges */
+.orbit-grid > .g-sphere { grid-column: 6 / span 8; grid-row: 1 / -1; }
+/* around the sphere: order book + F&G (left), fan + timeline (right) */
+.orbit-grid > .g-book { grid-column: 3 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-fng { grid-column: 3 / span 3; grid-row: 4 / span 3; }
+.orbit-grid > .g-fan { grid-column: 14 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-timeline { grid-column: 14 / span 3; grid-row: 4 / span 3; }
+/* right arc — satellite cards (§B2) */
+.orbit-grid > .mr-1 { grid-column: 17 / span 2; grid-row: 1; }
+.orbit-grid > .mr-2 { grid-column: 17 / span 2; grid-row: 2; }
+.orbit-grid > .mr-3 { grid-column: 17 / span 2; grid-row: 3; }
+.orbit-grid > .mr-4 { grid-column: 17 / span 2; grid-row: 4; }
+.orbit-grid > .mr-5 { grid-column: 17 / span 2; grid-row: 5 / span 2; }
 
-/* дыхание орбиты (≥1100px): карточка отступает внутри ячейки —
-   орбитальный шаг упирается в margin+gap и никогда не достаёт соседа */
+/* orbit breathing (≥1100px): a card recedes inside its cell —
+   the orbital step meets margin+gap and never reaches the neighbour */
 @media (min-width: 1100px) {
   .dash-grid > .panel, .dash-grid > .mc-sat { margin: calc(var(--u) * 10) calc(var(--u) * 16); }
 }
 
-/* M «Планшет» (700–1099 или портрет): шар сверху, под ним сетка 2 колонки */
+/* M «Tablet» (700–1099 or portrait): sphere on top, a 2-column grid below it */
 @media (max-width: 1099px), (orientation: portrait) and (max-width: 1499px) {
   .dash-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -205,7 +225,7 @@ const heroCss = `
   .dash-grid .g-feed, .dash-grid .g-tape, .dash-grid .g-fng { min-height: 180px; }
 }
 
-/* S «Телефон» (<700): формат 9:16 — шар первым, дальше карточки столбцом */
+/* S «Phone» (<700): 9:16 format — sphere first, cards stacked below */
 @media (max-width: 699px) {
   .dash-grid {
     display: flex !important;
@@ -222,74 +242,60 @@ const heroCss = `
 }
 `;
 
-/** Секция «Рынок» (§A): Live Candles 8 колонок + Order Book 4. */
-function MarketSection() {
+/** «Events» section: Live Feed + Execution Tape (between HERO and candles). */
+function EventsSection() {
+  const { t } = useStore();
   return (
-    <section className="sec" id="sec-market">
+    <section className="sec" id="sec-events">
       <div className="sec-head">
-        <h2 className="sec-title mono">РЫНОК · LIVE</h2>
+        <h2 className="sec-title mono">{t("sc.events")}</h2>
       </div>
-      <div className="dash-grid sec-market">
-        <Panel title="Live Candles" icon="▮" delay={80} className="g-candles" flush>
-          <LiveCandles />
+      <div className="dash-grid sec-events">
+        <Panel title={t("p.feed")} icon="≡" delay={80} className="g-feed">
+          <LiveFeed />
         </Panel>
-        <Panel title="Order Book Depth" icon="⇅" delay={160} className="g-book">
-          <OrderBook />
+        <Panel title={t("p.tape")} icon="↧" delay={160} className="g-tape" flush>
+          <div style={{ padding: "calc(var(--u) * 8)", height: "100%" }}>
+            <ExecutionTape />
+          </div>
         </Panel>
         <Style>{`
-          .sec-market {
+          .sec-events {
             display: grid;
             grid-template-columns: repeat(12, minmax(0, 1fr));
-            grid-template-rows: clamp(320px, 30vw, 470px);
+            grid-template-rows: clamp(300px, 24vw, 380px);
             gap: calc(var(--u) * 8);
             flex: 1; min-height: 0;
           }
-          .sec-market > .g-candles { grid-column: 1 / span 8; }
-          .sec-market > .g-book { grid-column: 9 / span 4; }
+          .sec-events > .g-feed { grid-column: 1 / span 6; }
+          .sec-events > .g-tape { grid-column: 7 / span 6; }
         `}</Style>
       </div>
     </section>
   );
 }
 
-/** Секция «Прогноз» (§A): Fan большой + Feed + Tape + Timeline + F&G. */
-function ForecastSection() {
+/** «Market» section — at the very bottom, full-width Live Candles (user request). */
+function MarketSection() {
+  const { t } = useStore();
   return (
-    <section className="sec" id="sec-forecast">
+    <section className="sec" id="sec-market">
       <div className="sec-head">
-        <h2 className="sec-title mono">ПРОГНОЗ · ВЕЕР · СОБЫТИЯ</h2>
+        <h2 className="sec-title mono">{t("sc.market")} · LIVE CANDLES</h2>
       </div>
-      <div className="dash-grid sec-forecast">
-        <Panel title="Forecast Fan" icon="✳" delay={80} className="g-fan">
-          <ForecastFan />
-        </Panel>
-        <Panel title="Live Feed" icon="≡" delay={160} className="g-feed">
-          <LiveFeed />
-        </Panel>
-        <Panel title="Execution Tape" icon="↧" delay={240} className="g-tape" flush>
-          <div style={{ padding: "calc(var(--u) * 8)", height: "100%" }}>
-            <ExecutionTape />
-          </div>
-        </Panel>
-        <Panel title="Analog Timeline" icon="▤" delay={320} className="g-timeline">
-          <AnalogTimeline />
-        </Panel>
-        <Panel title="Fear & Greed + Mood" icon="◔" delay={400} className="g-fng">
-          <FngGauge />
+      <div className="dash-grid sec-market">
+        <Panel title={t("p.candles")} icon="▮" delay={80} className="g-candles" flush>
+          <LiveCandles />
         </Panel>
         <Style>{`
-          .sec-forecast {
+          .sec-market {
             display: grid;
             grid-template-columns: repeat(12, minmax(0, 1fr));
-            grid-template-rows: clamp(340px, 27vw, 430px) clamp(300px, 25vw, 400px);
+            grid-template-rows: clamp(360px, 40vw, 580px);
             gap: calc(var(--u) * 8);
             flex: 1; min-height: 0;
           }
-          .sec-forecast > .g-fan { grid-column: 1 / span 8; grid-row: 1; }
-          .sec-forecast > .g-feed { grid-column: 9 / span 4; grid-row: 1; }
-          .sec-forecast > .g-tape { grid-column: 1 / span 4; grid-row: 2; }
-          .sec-forecast > .g-timeline { grid-column: 5 / span 4; grid-row: 2; }
-          .sec-forecast > .g-fng { grid-column: 9 / span 4; grid-row: 2; }
+          .sec-market > .g-candles { grid-column: 1 / -1; }
         `}</Style>
       </div>
     </section>
@@ -303,8 +309,8 @@ function Content() {
       {sub === "dash" && (
         <>
           <HeroOrbit />
+          <EventsSection />
           <MarketSection />
-          <ForecastSection />
         </>
       )}
       {sub === "markets" && <MarketsView />}
@@ -323,13 +329,13 @@ function Content() {
         @media (max-width: 1099px), (orientation: portrait) and (max-width: 1499px) {
           .content { padding: calc(var(--u) * 8); gap: calc(var(--u) * 14); }
         }
-        /* HERO: первый экран по высоте ТЗ §A, дальше страница ПРОКРУЧИВАЕТСЯ */
+        /* HERO: fills the first screen by height (spec §A), the page scrolls below it */
         .hero {
           min-height: clamp(820px, 56vw, 1240px);
           display: flex; flex-direction: column; gap: calc(var(--u) * 8);
           scroll-margin-top: calc(var(--u) * 64);
         }
-        /* заголовок секции капсом с линией (§B7) */
+        /* section heading in caps with a line (§B7) */
         .sec { display: flex; flex-direction: column; gap: calc(var(--u) * 8); scroll-margin-top: calc(var(--u) * 64); }
         .sec-head { display: flex; align-items: center; gap: calc(var(--u) * 10); }
         .sec-title {
@@ -337,7 +343,7 @@ function Content() {
           text-transform: uppercase; white-space: nowrap;
         }
         .sec-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(27,58,92,0.7), transparent); }
-        /* стрелка ↓ под HERO с мягкой пульсацией (§A) */
+        /* the ↓ arrow under HERO pulses softly (§A) */
         .more {
           align-self: center; display: inline-flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3);
           color: var(--dim); text-decoration: none; font-size: var(--fs-xs); letter-spacing: 0.3em;
@@ -386,7 +392,7 @@ function FooterLine() {
 function Shell() {
   const { swapKey } = useStore();
 
-  // режимы адаптива XL/L/M/S — класс на <html> (lib/layout.config.ts)
+  // adaptive modes XL/L/M/S — class on <html> (lib/layout.config.ts)
   useEffect(() => {
     applyLayoutMode();
     const on = () => applyLayoutMode();
@@ -429,3 +435,4 @@ export function AppShell() {
     </StoreProvider>
   );
 }
+

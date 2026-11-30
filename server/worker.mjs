@@ -74,7 +74,7 @@ function handleBacktest(msg) {
   const sel = selectSeries(sym);
   if (!sel) {
     const empty = emptyBacktest();
-    empty.note = "Недостаточно истории для бэктеста.";
+    empty.note = "Not enough history for a backtest.";
     return { id, ok: true, sym, backtest: empty, tf: null };
   }
   const backtest = runBacktest(sel.candles, {

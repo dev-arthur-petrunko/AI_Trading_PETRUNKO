@@ -1,11 +1,11 @@
-// server/accum.mjs — Часовой накопитель данных для AI (ТЗ: «каждые 1 час анализ, собирает всё
-// в базу данных; когда наберётся за день — оценивает за месяц и т.д.»).
+// server/accum.mjs — hourly data accumulator for the AI (spec: “analyze every hour, collect
+// everything into the database; when a day accumulates — assess a month, and so on”).
 //
-// Уровни агрегации:
-//   hourly  → ai_snapshots     (сырые снапшоты: прогноз+метрики+бэктест на конец часа, 24/сутки)
-//   daily   → ai_rollup_daily  (суточные сводки: средние за день, 1/сутки)
-//   monthly → ai_rollup_monthly(месячные сводки: из суточных, 1/месяц)
-// Подробная карта файлов и полей: docs/AI_DATA.md.
+// Aggregation levels:
+//   hourly  → ai_snapshots     (raw snapshots: forecast+metrics+backtest at the end of the hour, 24/day)
+//   daily   → ai_rollup_daily  (daily rollups: averages for the day, 1/day)
+//   monthly → ai_rollup_monthly(monthly rollups: from the daily ones, 1/month)
+// Detailed file and field map: docs/AI_DATA.md.
 import { analysis, forecastBrief, backtestBrief } from "./analysis.mjs";
 import { selectSeries, db, meta } from "./store.mjs";
 import { IDS, state } from "./exchange.mjs";
@@ -45,10 +45,10 @@ CREATE TABLE IF NOT EXISTS ai_rollup_monthly(
 
 // ---------------------------------------------------------------- hourly snapshot
 
-/** null для всего, что не является конечным числом: SQLite принимает только null. */
+/** null for everything that is not a finite number: SQLite accepts only null. */
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** Снять часовой снапшот по ОДНОЙ монете (upsert по границе часа, UTC). */
+/** Take an hourly snapshot for ONE coin (upsert on the hour boundary, UTC). */
 export function snapshotOne(sym) {
   const f = analysis.forecasts[sym];
   if (!f) return false;
@@ -89,7 +89,7 @@ export function snapshotOne(sym) {
   return true;
 }
 
-/** Снять снапшоты по всем монетам. */
+/** Take snapshots for all coins. */
 export function snapshotAll() {
   let n = 0;
   for (const sym of IDS) if (snapshotOne(sym)) n++;
@@ -97,7 +97,7 @@ export function snapshotAll() {
   return n;
 }
 
-/** Внешние справочные данные (FNG) — их отдаёт index.mjs, чтобы не крутить цикл. */
+/** External reference data (FNG) — handed over by index.mjs so we don't spin the loop. */
 export const aux = { fng: null };
 export function setAux(patch) {
   if (patch && "fng" in patch) aux.fng = patch.fng;
@@ -108,7 +108,7 @@ export function setAux(patch) {
 const dayOf = (ts) => `strftime('%Y-%m-%d', ${ts} / 1000, 'unixepoch')`;
 const monthOf = (ts) => `strftime('%Y-%m', ${ts} / 1000, 'unixepoch')`;
 
-/** Суточные сводки из часовых (пересчитываем сегодняшний день + вчерашний на всякий случай). */
+/** Daily rollups from hourly ones (recompute today + yesterday, just in case). */
 export function rollupDaily(symbol) {
   const sql = `
     INSERT INTO ai_rollup_daily(symbol, day, n, probUpAvg, probDownAvg, confAvg,
@@ -123,7 +123,7 @@ export function rollupDaily(symbol) {
       imbalanceAvg=excluded.imbalanceAvg, fundingAvg=excluded.fundingAvg,
       hitRate=excluded.hitRate, baseline=excluded.baseline`;
   db.prepare(sql).run(symbol);
-  // close дня = последний часовой price дня
+  // day close = the day's last hourly price
   const closes = db.prepare(`
     SELECT day, (SELECT price FROM ai_snapshots s
       WHERE s.symbol = a.symbol AND ${dayOf("s.ts")} = a.day
@@ -135,7 +135,7 @@ export function rollupDaily(symbol) {
   for (const r of closes) if (r.priceClose !== null && r.priceClose !== undefined) upd.run(r.priceClose, symbol, r.day);
 }
 
-/** Месячные сводки из суточных. */
+/** Monthly rollups from daily ones. */
 export function rollupMonthly(symbol) {
   const sql = `
     INSERT INTO ai_rollup_monthly(symbol, month, n, days, probUpAvg, probDownAvg, confAvg,
@@ -169,7 +169,7 @@ export function rollupAll() {
 
 // ---------------------------------------------------------------- API payloads
 
-/** Состояние накопления (для окна AI и прогресса). */
+/** Accumulation state (for the AI window and progress). */
 export function aiState() {
   const one = (sql, ...args) => {
     try { return db.prepare(sql).get(...args) || {}; } catch { return {}; }
@@ -182,7 +182,7 @@ export function aiState() {
     const r = one(`SELECT COUNT(*) n, MAX(ts) last FROM ai_snapshots WHERE symbol = ?`, sym);
     perSymbol[sym] = { n: Number(r.n || 0), last: r.last ? Number(r.last) : 0 };
   }
-  // полные сутки = дни, где накоплено ≥ 20 часовых снапшотов
+  // full days = days with ≥ 20 hourly snapshots accumulated
   const fullDays = one(`SELECT COUNT(*) n FROM (SELECT strftime('%Y-%m-%d', ts/1000, 'unixepoch') AS day, COUNT(*) c FROM ai_snapshots GROUP BY day HAVING c >= 20)`);
   return {
     hourly: { count: Number(h.n || 0), first: h.first ? Number(h.first) : 0, last: h.last ? Number(h.last) : 0 },
@@ -199,7 +199,7 @@ export function aiState() {
   };
 }
 
-/** Ряды для окна AI: level = hourly | daily | monthly. */
+/** Series for the AI window: level = hourly | daily | monthly. */
 export function aiSeries(symbol, level = "hourly", limit = 48) {
   const n = Math.max(1, Math.min(1000, Number(limit) || 48));
   if (level === "monthly") {
@@ -215,7 +215,7 @@ export function aiSeries(symbol, level = "hourly", limit = 48) {
 
 let timer = null;
 
-/** Разовый «догоняющий» снапшот + rollup (вызывается при старте и по часам). */
+/** One-off “catch-up” snapshot + rollup (called at startup and hourly). */
 export function tickOnce() {
   try {
     const n = snapshotAll();
@@ -227,16 +227,16 @@ export function tickOnce() {
   }
 }
 
-/** Запуск часового цикла (плюс быстрый первый тик при старте, если прошёл час). */
+/** Start the hourly cycle (plus a quick first tick at startup if the hour has passed). */
 export function startAccumulator(log = console.log) {
   if (timer) return;
   const first = tickOnce();
-  log(`[accum] часовой накопитель запущен, снапшот: ${first} монет`);
+  log(`[accum] hourly accumulator started, snapshots: ${first} coins`);
   timer = setInterval(() => {
     const n = tickOnce();
-    if (n) log(`[accum] часовой снапшот: ${n} монет, строк в базе: ${aiState().hourly.count}`);
+    if (n) log(`[accum] hourly snapshot: ${n} coins, rows in DB: ${aiState().hourly.count}`);
   }, HOUR);
-  // не даём таймеру блокировать выход процесса
+  // don't let the timer block process exit
   if (typeof timer.unref === "function") timer.unref();
 }
 

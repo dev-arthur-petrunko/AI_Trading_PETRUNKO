@@ -7,7 +7,7 @@ import { fmtPrice, fmtCompact, fmtQty } from "@/lib/format";
 
 /** ORDER BOOK DEPTH: mirrored histogram, bids left / asks right, walls pulsing. */
 export function OrderBook() {
-  const { depth, symbol, stat } = useStore();
+  const { depth, symbol, stat, t } = useStore();
 
   const bids = depth?.bids ?? [];
   const asks = depth?.asks ?? [];
@@ -60,13 +60,13 @@ export function OrderBook() {
         </div>
         <div className="imb-lbl mono">
           <span className="bull">BID {Math.round((0.5 + imbalance / 2) * 100)}%</span>
-          <span className="dim">дисбаланс {imbalance >= 0 ? "+" : ""}{(imbalance * 100).toFixed(1)}%</span>
+          <span className="dim">{t("ob.imbalance")} {imbalance >= 0 ? "+" : ""}{(imbalance * 100).toFixed(1)}%</span>
           <span className="bear">ASK {Math.round((0.5 - imbalance / 2) * 100)}%</span>
         </div>
       </div>
 
       <div className="book" ref={bookRef}>
-        {rows.length === 0 && <div className="empty mono">загрузка стакана…</div>}
+        {rows.length === 0 && <div className="empty mono">{t("ob.loading")}</div>}
         {rows.map((r, i) => {
           const isWall = wallLevel && r.p === wallLevel[0] && r.q === wallLevel[1];
           const w = (r.q / maxQty) * 100;
@@ -99,7 +99,7 @@ export function OrderBook() {
         MID {fmtPrice(mid, symbol)}
         {wallLevel && (
           <span className="wall-tag amber">
-            стенка {fmtCompact(wallLevel[0] * wallLevel[1])}$
+            {t("feed.wall")} {fmtCompact(wallLevel[0] * wallLevel[1])}$
           </span>
         )}
       </div>

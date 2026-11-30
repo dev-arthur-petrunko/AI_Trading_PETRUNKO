@@ -7,15 +7,15 @@ import { RollNumber } from "@/components/RollNumber";
 import { fmtPrice, fmtCompact, fmtPct } from "@/lib/format";
 
 /**
- * HERO PRICE STRIP (ТЗ v3 §B5): одна горизонтальная лента вместо панели Price —
+ * HERO PRICE STRIP (spec v3 §B5): one horizontal strip instead of a Price panel —
  *   BTC/USDT 59,871.64 ▼2.20%  VOL $1.20B  H 61.4k  L 58.9k
- * Split-flap троттлится: тики чаще 400 мс выводятся БЕЗ анимации колонок.
+ * The split-flap throttles: ticks faster than 400 ms render WITHOUT column animation.
  */
 export function HeroStrip() {
   const { symbol, stat, connected } = useStore();
   const up = (stat?.chg ?? 0) >= 0;
 
-  // троттлинг split-flap: если обновления идут чаще 400 мс — колонки не «крутятся»
+  // split-flap throttling: updates faster than 400 ms don’t “spin” the columns
   const [fast, setFast] = useState(false);
   const lastTick = useRef(0);
   const fastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,7 +58,7 @@ export function HeroStrip() {
         }
         .hstrip .sym { font-size: var(--fs-m); font-weight: 700; letter-spacing: 0.14em; }
         .hstrip .hprice { font-size: clamp(28px, 3.2vw, 56px); font-weight: 700; line-height: 1; }
-        /* ячейка цифры фиксированной высоты 1em + троттл без анимации (§B5) */
+        /* a digit cell is fixed at 1em + throttles without animation (§B5) */
         .hstrip .hprice.fast .roll .strip { transition-duration: 0.01s; }
         .hstrip .chg { font-weight: 700; }
         .hstrip .src { font-size: var(--fs-xs); letter-spacing: 0.1em; }

@@ -1,6 +1,6 @@
 // A/B sweep of analog-matching methods on walk-forward backtest (30 anchors, 30d horizon).
 // A: z-normalised per-bar log-returns + Pearson (current production)
-// B: z-normalised log-price PATH + Pearson  ("форма кривой" reading of the spec)
+// B: z-normalised log-price PATH + Pearson  ("shape of the curve" reading of the spec)
 // C: blend of A and B scores
 // Also sweeps window length W ∈ {168, 336, 720} hourly bars.
 import {
