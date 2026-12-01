@@ -26,7 +26,16 @@ type Dialog = { a: number; b: number; born: number; lineA: string; lineB: string
 type Packet = { id: number; x: number; y: number; tx: number; ty: number; color: string; label: string; panel: string };
 type Phase = "move" | "scan" | "rest";
 
-type ANode = { panel: string; phase: Phase; until: number; radar: string | null };
+type ANode = { panel: string; phase: Phase; until: number; radar: string | null; scanFrom: number; scanDur: number };
+
+/** live scan readout shown over the scanning agent: stage label + progress % */
+export type ScanView = { label: string; pct: number; panel: string };
+
+/** light the scanned window while its agent is reading it (visible live analysis) */
+const litPanel = (id: string, on: boolean) => {
+  const el = document.querySelector<HTMLElement>("." + id);
+  if (el) el.classList.toggle("scan-lit", on);
+};
 
 const MAX_AGENTS = 10;
 /** HERO (spec v3): panels around the sphere + satellite cards — where the agents roam */
@@ -50,6 +59,21 @@ const RADAR: Record<string, string> = {
   "sat-hit": "⌁ HITRATE SCAN",
   "sat-feed": "⌁ EVENT SCAN",
 };
+
+/** scan stage 2: what exactly is being read out of the window (before the result) */
+const CHUNK: Record<string, string> = {
+  "g-sphere": "⌁ CORE 128 Δt",
+  "g-book": "⌁ 48 L2 LEVELS",
+  "g-fng": "⌁ 12 FEEDS",
+  "g-fan": "⌁ 64 THREADS",
+  "g-timeline": "⌁ 81 920 SAMPLES",
+  "sat-fan": "⌁ P10·P50·P90",
+  "sat-risk": "⌁ FUNDING·OI",
+  "sat-top3": "⌁ SIM ≥ 60%",
+  "sat-hit": "⌁ 2 048 TRADES",
+  "sat-feed": "⌁ 5s WINDOW",
+};
+const SCAN_MS = 2300;
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const rr = (a: number, b: number) => a + Math.random() * (b - a);
@@ -105,6 +129,7 @@ type Ctx = {
   bestLabel?: string;
   bestSim?: number;
   med7?: number;
+  hit?: number;
   lastEvent?: string;
 };
 
@@ -120,7 +145,9 @@ function readingsOf(c: Ctx, t: T): Record<string, string> {
     "sat-fan": `P50 ${fmtPct(c.med7)} · conf ${pct0(c.conf)}`,
     "sat-risk": c.lastEvent ? t("ag.risk", { e: c.lastEvent }) : t("ag.fundingImb"),
     "sat-top3": top,
-    "sat-hit": `RSI ${c.rsi.toFixed(0)} · hit…`,
+    "sat-hit": c.hit !== undefined
+      ? `RSI ${c.rsi.toFixed(0)} · HIT ${(c.hit * 100).toFixed(0)}%`
+      : `RSI ${c.rsi.toFixed(0)} · HIT —`,
     "sat-feed": c.lastEvent ?? t("feed.empty"),
   };
 }
@@ -136,7 +163,7 @@ function shortEvent(e: { kind: string; side?: string; price?: number; sym?: stri
 // ---------------------------------------------------------------- one agent (primitive)
 
 export function Agent({
-  idx, side, look, hop, calm, dome, radar, speech, thought, size,
+  idx, side, look, hop, calm, dome, radar, speech, thought, size, flip,
 }: {
   idx: number;
   side: Side;
@@ -144,7 +171,8 @@ export function Agent({
   hop: number;
   calm: boolean;
   dome?: boolean;
-  radar?: string | null;
+  radar?: ScanView | null;
+  flip?: boolean;
   speech?: string | null;
   thought?: { text: string; tok: number } | null;
   size: string;
@@ -171,7 +199,7 @@ export function Agent({
         </svg>
       </div>
       {radar && (
-        <span className="radar" aria-hidden>
+        <span className={`radar${flip ? " flip" : ""}`} aria-hidden>
           <svg viewBox="0 0 28 28">
             <circle className="rr r1" cx="14" cy="14" r="12" />
             <circle className="rr r2" cx="14" cy="14" r="7.5" />
@@ -179,7 +207,13 @@ export function Agent({
             <path className="beam" d="M14 14 L14 2 A12 12 0 0 1 24.4 8 Z" />
             <circle className="blip" cx="19" cy="9" r="1.4" />
           </svg>
-          <em className="mono">{radar}</em>
+          <em className="mono">
+            {radar.label}
+            <span className="scan-line">
+              <span className="scan-bar"><i style={{ width: `${radar.pct}%` }} /></span>
+              <span className="scan-pct">{radar.pct}%</span>
+            </span>
+          </em>
         </span>
       )}
       {speech && <span className={`speech mono s-${side}`}>{speech}</span>}
@@ -193,7 +227,7 @@ export function Agent({
 type T = (key: any, ...args: any[]) => string;
 
 export function DashboardAgents() {
-  const { forecast, events, symbol, tf, candles, depth, fng, stats, reduced, eco, t } = useStore();
+  const { forecast, events, symbol, tf, candles, depth, fng, stats, backtest, reduced, eco, t } = useStore();
   const calm = reduced || eco;
 
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -223,6 +257,7 @@ export function DashboardAgents() {
     bestLabel: forecast?.best?.label,
     bestSim: forecast?.best?.sim,
     med7: forecast?.medianMove?.d7,
+    hit: backtest?.taken ? backtest.hitRateTaken : undefined,
     lastEvent: shortEvent(events[0]),
   };
 
@@ -248,6 +283,8 @@ export function DashboardAgents() {
       phase: "rest" as Phase,
       until: 0,
       radar: null,
+      scanFrom: 0,
+      scanDur: SCAN_MS,
     })),
   );
 
@@ -261,7 +298,10 @@ export function DashboardAgents() {
   const [packets, setPackets] = useState<Packet[]>([]);
   const packetSeq = useRef(0);
   const [thought, setThought] = useState<{ idx: number; text: string; tok: number } | null>(null);
-  const radarView = useRef<(string | null)[]>(Array(MAX_AGENTS).fill(null));
+  const radarView = useRef<(ScanView | null)[]>(Array(MAX_AGENTS).fill(null));
+  // live analysis HUD: who scans / moves / transmits / talks right now
+  const [hud, setHud] = useState({ scanning: 0, moving: 0, packets: 0, talks: 0 });
+  const opsRef = useRef({ packets: 0, talks: 0 });
 
   const rectsRef = useRef(rects);
   rectsRef.current = rects;
@@ -274,7 +314,11 @@ export function DashboardAgents() {
     }, ms);
     timers.current.add(t);
   };
-  useEffect(() => () => { timers.current.forEach((t) => clearTimeout(t)); }, []);
+  useEffect(() => () => {
+    timers.current.forEach((t) => clearTimeout(t));
+    // never leave a window lit after an unmount mid-scan
+    for (const id of PANEL_IDS) litPanel(id, false);
+  }, []);
 
   // ---- measure panel rects relative to the overlay ----------------------
   useEffect(() => {
@@ -351,6 +395,7 @@ export function DashboardAgents() {
     const rd = readingsOf(ctxRef.current, t);
     const label = (rd[panel] || "").slice(0, 26);
     const id = ++packetSeq.current; // monotonic id → keys always unique
+    opsRef.current.packets++;
     setPackets((ps) => [
       ...ps.slice(-6),
       { id, x: from.x, y: from.y, tx: r.x + r.w * (0.3 + Math.random() * 0.4), ty: r.y + r.h * (0.3 + Math.random() * 0.4), color: side === "bull" ? COLORS.bull : COLORS.bear, label, panel },
@@ -420,12 +465,16 @@ export function DashboardAgents() {
         if (n.phase === "move") {
           n.phase = "scan";
           n.radar = RADAR[n.panel] ?? "⌁ SCAN";
-          n.until = now + 2300;
+          n.scanFrom = now;
+          n.scanDur = rr(1700, 3400); // per-agent tempo → the swarm scans asynchronously
+          n.until = now + n.scanDur;
+          litPanel(n.panel, true);
         } else if (n.phase === "scan") {
           scans.push(i);
           n.radar = null;
           n.phase = "rest";
           n.until = now + rr(300, 900);
+          litPanel(n.panel, false);
         } else {
           const p = choosePanel(i);
           const at = inside(p);
@@ -433,11 +482,31 @@ export function DashboardAgents() {
           n.panel = p;
           n.phase = "move";
           n.radar = null;
-          n.until = now + 1750;
+          n.until = now + rr(1350, 2650); // varied walk length → no metronome waves
           moves.push({ i, panel: p, at });
         }
       }
-      radarView.current = nodesRef.current.map((n) => (n.phase === "scan" ? n.radar : null));
+      // live scan readout: stage 1 (what) → stage 2 (how much) → stage 3 (✓ result)
+      radarView.current = nodesRef.current.map((n) => {
+        if (n.phase !== "scan") return null;
+        const pct = Math.round(clamp(((now - n.scanFrom) / n.scanDur) * 100, 0, 100));
+        const label =
+          pct < 38 ? (n.radar ?? "⌁ SCAN")
+            : pct < 72 ? (CHUNK[n.panel] ?? "⌁ CHUNKS")
+              : ("✓ " + (rd[n.panel] ?? "…")).slice(0, 24);
+        return { label, pct, panel: n.panel };
+      });
+      let scanningN = 0, movingN = 0;
+      for (const n of nodesRef.current) {
+        if (n.phase === "scan") scanningN++;
+        else if (n.phase === "move") movingN++;
+      }
+      setHud({
+        scanning: scanningN,
+        moving: movingN,
+        packets: opsRef.current.packets,
+        talks: opsRef.current.talks,
+      });
       setPos((prev) => {
         if (!moves.length) return prev;
         const next = prev.slice();
@@ -466,6 +535,7 @@ export function DashboardAgents() {
           }
           if (b < 0) b = (a + 1) % total;
           lastTalk = now;
+          opsRef.current.talks++;
           const pa = nodesRef.current[a].panel;
           const pb = nodesRef.current[b].panel;
           setDialog({ a, b, born: now, lineA: rd[pa] || "…", lineB: rd[pb] || "…" });
@@ -550,7 +620,16 @@ export function DashboardAgents() {
           x = clamp((him.x - me.x) / 70, -1.7, 1.7);
           y = clamp((him.y - me.y) / 85, -1.5, 1.5);
         } else if (radarView.current[i]) {
-          x = 0.9; y = -1.1;
+          // eyes locked on the window being scanned — a real "reading" gaze
+          const v = radarView.current[i]!;
+          const pr = rectsRef.current[v.panel];
+          const meNow = posNow[i];
+          if (pr && meNow && meNow.x > -100) {
+            x = clamp((pr.x + pr.w / 2 - meNow.x) / 60, -1.7, 1.7);
+            y = clamp((pr.y + pr.h * 0.42 - meNow.y) / 50, -1.5, 1.5);
+          } else {
+            x = 0.9; y = -1.1;
+          }
         } else if (i % 3 === 0 && ptr) {
           const el = nodes.find((n) => Number(n.dataset.agent) === i);
           if (el) {
@@ -571,6 +650,12 @@ export function DashboardAgents() {
   }, [calm]);
 
   // ---- static layout for eco / reduced-motion ---------------------------
+  // quiet mode: no scans → never leave a window lit
+  useEffect(() => {
+    if (!calm) return;
+    for (const id of PANEL_IDS) litPanel(id, false);
+  }, [calm]);
+
   useEffect(() => {
     if (!calm || !ready) return;
     const place: { x: number; y: number }[] = [];
@@ -664,6 +749,15 @@ export function DashboardAgents() {
           <div className="oflag f-bear mono" style={{ right: "auto", left: sph.x + sph.w - 178, top: sph.y + sph.h - 34 }}>
             <b>{t("agents.bear")}</b><i>▼ {pct0(forecast?.probDown)}</i><s>{counts.bear}</s>
           </div>
+          {!calm && (
+            <div className="hud mono" style={{ left: sph.x + 8, top: sph.y + 44 }} title="live agent activity">
+              <span className="h-lbl">ANALYSIS</span>
+              <span>SCAN <b>{hud.scanning}</b></span>
+              <span>MOVE <b>{hud.moving}</b></span>
+              <span>TX <b>{hud.packets}</b></span>
+              <span>TALK <b>{hud.talks}</b></span>
+            </div>
+          )}
         </>
       )}
 
@@ -683,6 +777,7 @@ export function DashboardAgents() {
               calm={calm}
               dome={!!inDialog}
               radar={calm ? null : radarView.current[idx]}
+              flip={(overlayRef.current?.clientWidth ?? 0) > 0 && p.x > (overlayRef.current!.clientWidth - 300)}
               speech={inDialog ? (d!.a === idx ? d!.lineA : d!.lineB) : null}
               thought={thought?.idx === idx ? thought : null}
               size="var(--ag-size)"
@@ -945,6 +1040,47 @@ const agentCss = `
 @keyframes radar-pop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
 @keyframes radar-spin { to { transform: rotate(360deg); } }
 @keyframes blip-blink { 0%,100% { opacity: 1; } 50% { opacity: 0.15; } }
+.radar.flip { left: auto; right: 72%; }
+.radar em { display: block; max-width: calc(var(--u) * 132); overflow: hidden; text-overflow: ellipsis; }
+.radar.flip em { left: auto; right: calc(100% + calc(var(--u) * 5)); text-align: right; }
+
+/* live scan: progress bar under the stage label (real analysis in progress) */
+.scan-line { display: flex; align-items: center; gap: calc(var(--u) * 5); margin-top: calc(var(--u) * 4); }
+.radar.flip .scan-line { justify-content: flex-end; }
+.scan-bar {
+  position: relative; display: block; width: calc(var(--u) * 72); height: 3px;
+  background: rgba(45, 212, 255, 0.16); overflow: hidden;
+}
+.scan-bar i {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0; display: block;
+  background: linear-gradient(90deg, rgba(45,212,255,0.55), #19F58A);
+  box-shadow: 0 0 6px rgba(45, 212, 255, 0.9);
+  transition: width 0.7s linear;
+}
+.scan-pct {
+  font-size: calc(var(--fs-xs) * 0.7); color: var(--dim); min-width: calc(var(--u) * 30);
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+
+/* the scanned window lights up while its agent reads it */
+.scan-lit {
+  border-color: rgba(45, 212, 255, 0.85) !important;
+  box-shadow: 0 0 26px rgba(45, 212, 255, 0.28), inset 0 0 34px rgba(45, 212, 255, 0.05);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+/* live analysis HUD: who scans / moves / transmits / talks right now */
+.hud {
+  position: absolute; z-index: 26;
+  display: flex; align-items: center; gap: calc(var(--u) * 8);
+  font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.1em; color: var(--dim);
+  background: rgba(5, 10, 18, 0.65); border: 1px solid rgba(45, 212, 255, 0.35);
+  padding: calc(var(--u) * 3) calc(var(--u) * 7);
+  pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.hud .h-lbl { color: var(--cyan); letter-spacing: 0.18em; text-shadow: 0 0 8px rgba(45, 212, 255, 0.6); }
+.hud b { color: var(--ink); font-weight: 700; }
+@media (max-width: 1099px) { .hud { display: none; } }
 
 .speech {
   position: absolute; bottom: calc(100% + calc(var(--u) * 7)); left: 50%;

@@ -133,7 +133,10 @@ export function NeuralSphere() {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-    camera.position.set(0, 0, 2.6);
+    // z=3.0: the ball (r≈1.05 with glow) projects to ~0.85 of the canvas half —
+    // at z=2.6 the contour sat at 0.984 and the fresnel rim was sliced by the
+    // square canvas edge ("the sphere is cut into a square").
+    camera.position.set(0, 0, 3.0);
 
     const parallax = new THREE.Group(); // mouse tilt
     const spin = new THREE.Group(); // 0.05 rev/s
@@ -377,6 +380,42 @@ export function NeuralSphere() {
 
     // ---------- gimbal rings ----------
     const rings: THREE.Group[] = [];
+    /** Screen-space EDGE FADE: geometry dissolves before the SQUARE canvas edge.
+     *  The rings (r 1.3/1.44/1.58 + perspective near-magnification) inevitably run
+     *  past the canvas box — without this fade they were hard-sliced by it
+     *  ("the sphere is cut into a square"). alpha *= 1 − smoothstep(0.86→0.99, |ndc|). */
+    const edgeFadeMat = (color: THREE.Color | number, opacity: number, vertexColors = false) =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: new THREE.Color(color as THREE.ColorRepresentation) },
+          uOpacity: { value: opacity },
+        },
+        vertexShader: `
+          ${vertexColors ? "attribute vec3 color;" : ""}
+          varying vec2 vNdc;
+          varying vec3 vCol;
+          void main() {
+            ${vertexColors ? "vCol = color;" : "vCol = vec3(1.0);"}
+            vec4 cp = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            vNdc = cp.xy / cp.w;
+            gl_Position = cp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec2 vNdc;
+          varying vec3 vCol;
+          void main() {
+            float f = max(abs(vNdc.x), abs(vNdc.y));
+            float edge = 1.0 - smoothstep(0.86, 0.99, f);
+            gl_FragColor = vec4(uColor * vCol, uOpacity * edge);
+          }
+        `,
+      });
     const ringSpecs = [
       { r: 1.3, tube: 0.006, rx: 0.35, ry: 0, speed: 0.22, ticks: 48 },
       { r: 1.44, tube: 0.005, rx: -0.9, ry: 0.5, speed: -0.16, ticks: 0 },
@@ -384,13 +423,7 @@ export function NeuralSphere() {
     ];
     for (const s of ringSpecs) {
       const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({
-        color: DIR_FLAT.clone(),
-        transparent: true,
-        opacity: 0.3,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
+      const mat = edgeFadeMat(DIR_FLAT, 0.3);
       const torus = new THREE.Mesh(new THREE.TorusGeometry(s.r, s.tube, 6, 128), mat);
       g.add(torus);
       disposables.push(torus.geometry, mat);
@@ -404,7 +437,7 @@ export function NeuralSphere() {
         }
         const tg = new THREE.BufferGeometry();
         tg.setAttribute("position", new THREE.Float32BufferAttribute(tpts, 3));
-        const tm = new THREE.LineBasicMaterial({ color: 0x2dd4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending });
+        const tm = edgeFadeMat(0x2dd4ff, 0.4);
         g.add(new THREE.LineSegments(tg, tm));
         disposables.push(tg, tm);
       }
@@ -606,10 +639,8 @@ export function NeuralSphere() {
         const cog = new THREE.BufferGeometry();
         cog.setAttribute("position", new THREE.Float32BufferAttribute(coPts, 3));
         cog.setAttribute("color", new THREE.Float32BufferAttribute(coCol, 3));
-        calloutObj = new THREE.LineSegments(
-          cog,
-          new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
-        );
+        // edge-fade too: the leader runs to 1.52·dir, past the canvas box
+        calloutObj = new THREE.LineSegments(cog, edgeFadeMat(0xffffff, 0.55, true));
         calloutObj.renderOrder = 2;
         spin.add(calloutObj);
       }
