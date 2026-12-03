@@ -62,6 +62,16 @@ export function AnalogTimeline() {
   const buckets = useMemo(() => buildBuckets(data), [data]);
   const overlay = useMemo(() => buildOverlay(picked, detail), [picked, detail]);
 
+  // headline stats from the real analog list (no invented numbers)
+  const stats = useMemo(() => {
+    const a = data?.analogs ?? [];
+    if (!a.length) return null;
+    const best = Math.max(...a.map((x) => x.sim));
+    const up = a.filter((x) => (x.r7d ?? 0) > 0).length;
+    const med = [...a.map((x) => x.r7d ?? 0)].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    return { n: a.length, best, up: Math.round((up / a.length) * 100), med };
+  }, [data]);
+
   return (
     <div className="atl">
       <div className="chart-wrap">
@@ -99,6 +109,31 @@ export function AnalogTimeline() {
         </div>
       </div>
 
+      {stats && data && (
+        <div className="atl-stats mono">
+          <span>
+            <i className="dim">{t("tl.n")}</i>
+            <b>{stats.n}</b>
+          </span>
+          <span>
+            <i className="dim">{t("tl.bestSim")}</i>
+            <b className="cy">{(stats.best * 100).toFixed(0)}%</b>
+          </span>
+          <span>
+            <i className="dim">{t("tl.up7")}</i>
+            <b className="bull">{stats.up}%</b>
+          </span>
+          <span>
+            <i className="dim">{t("tl.median")}</i>
+            <b className={stats.med >= 0 ? "bull" : "bear"}>{fmtPct(stats.med, 1)}</b>
+          </span>
+          <span>
+            <i className="dim">{t("fc.horizon")}</i>
+            <b>{data.horizonDays} {t("fc.daysShort")} · {data.tf}</b>
+          </span>
+        </div>
+      )}
+
       {picked && detail && overlay && (
         <div className="overlay-box">
           <div className="ov-head mono">
@@ -133,13 +168,27 @@ export function AnalogTimeline() {
         .chart-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .hist { flex: 1; min-height: 0; width: 100%; }
         .hist .hit:hover { filter: brightness(1.6) drop-shadow(0 0 4px ${COLORS.cyan}); }
-        .axis { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 0.8); color: var(--dim); letter-spacing: 0.08em; margin-top: calc(var(--u) * 3); }
+        .axis { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); font-size: var(--fs-xs); color: var(--dim); letter-spacing: 0.08em; margin-top: calc(var(--u) * 3); }
+        .axis span { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .axis span:nth-child(2) { text-align: center; }
+        .axis span:nth-child(3) { text-align: right; }
+        /* headline analog stats — real counts from the fetched list */
+        .atl-stats { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 4) calc(var(--u) * 10); font-size: calc(var(--fs-xs) * 0.95); border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 4); }
+        .atl-stats span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); min-width: 0; }
+        .atl-stats i { font-style: normal; letter-spacing: 0.05em; white-space: nowrap; text-transform: uppercase; }
+        .atl-stats b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* narrow card: two-column fact sheet (label above value) instead of a wide row */
+        @container panel (max-width: 240px) {
+          .atl-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 4) calc(var(--u) * 8); }
+          .atl-stats span { flex-direction: column; align-items: flex-start; gap: 0; }
+          .atl-stats span:last-child { grid-column: 1 / -1; }
+        }
         .overlay-box { flex: 0 0 auto; border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 5); }
-        .ov-head { display: flex; gap: calc(var(--u) * 10); align-items: center; font-size: calc(var(--fs-xs) * 0.9); letter-spacing: 0.08em; }
+        .ov-head { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4) calc(var(--u) * 10); align-items: center; font-size: var(--fs-xs); letter-spacing: 0.08em; }
         .ov-head .x { margin-left: auto; background: none; border: 1px solid var(--stroke); color: var(--dim); cursor: pointer; font-size: 10px; padding: 1px 6px; }
         .ov-head .x:hover { color: var(--bear); border-color: var(--bear); }
         .ov-svg { width: 100%; height: calc(var(--u) * 90); margin-top: calc(var(--u) * 5); background: rgba(5,10,18,0.5); }
-        .ov-legend { display: flex; gap: calc(var(--u) * 12); font-size: calc(var(--fs-xs) * 0.8); }
+        .ov-legend { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 12); font-size: calc(var(--fs-xs) * 0.95); }
         .ov-legend i { display: inline-block; width: calc(var(--u) * 10); height: 3px; margin-right: 5px; vertical-align: middle; }
       `}</Style>
     </div>

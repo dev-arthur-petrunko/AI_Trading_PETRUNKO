@@ -110,7 +110,9 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   0%, 92%, 100% { border-color: transparent; box-shadow: none; }
   95% { border-color: rgba(45, 212, 255, 0.55); box-shadow: 0 0 12px rgba(45, 212, 255, 0.25) inset; }
 }
-.panel-corner { position: absolute; width: calc(var(--u) * 10); height: calc(var(--u) * 10); pointer-events: none; }
+/* corner marks sit UNDER the header/body text (z-index) — they decorate the frame
+   and can never cover the title or content, even in narrow container-query headers */
+.panel-corner { position: absolute; z-index: 1; width: calc(var(--u) * 10); height: calc(var(--u) * 10); pointer-events: none; }
 /* corner marks — inside the border radius so the panel silhouette stays intact */
 .panel-corner.tl { top: calc(var(--u) * 13); left: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
 .panel-corner.tr { top: calc(var(--u) * 13); right: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
@@ -118,6 +120,8 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 .panel-corner.br { bottom: calc(var(--u) * 13); right: calc(var(--u) * 13); border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
 
 .panel-head {
+  position: relative;
+  z-index: 2;
   display: flex; align-items: center; gap: calc(var(--u) * 7);
   padding: calc(var(--u) * 7) calc(var(--u) * 10);
   border-bottom: 1px solid rgba(27, 58, 92, 0.7);
@@ -137,7 +141,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 @keyframes dotBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .panel-head .spacer { flex: 1; }
-.panel-body { flex: 1; min-height: 0; position: relative; padding: calc(var(--u) * 10); overflow: hidden; }
+.panel-body { flex: 1; min-height: 0; position: relative; z-index: 2; padding: calc(var(--u) * 10); overflow: hidden; }
 .panel-body.flush { padding: 0; }
 
 /* panel entrance (intro) */
@@ -331,7 +335,13 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 
 /* S «Phone»: <700 — 9:16 format, single column, nav on its own row    */
 @media (max-width: 699px) {
-  :root { --u: calc(100vw / 430); }
+  :root {
+    --u: calc(100vw / 430);
+    /* readable type floor on phones — the fluid unit alone gets too small */
+    --fs-xs: max(10px, calc(var(--u) * 12));
+    --fs-s: max(11px, calc(var(--u) * 14));
+    --fs-m: max(12px, calc(var(--u) * 16));
+  }
   .topbar { padding: calc(var(--u) * 6) calc(var(--u) * 8); gap: calc(var(--u) * 8); flex-wrap: wrap; }
   .brand-name { display: none; }
   .nav { order: 3; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -350,6 +360,15 @@ html { scroll-padding-top: calc(var(--u) * 72); }
   /* AI Metrics — carousel with scroll-snap on swipe (Exercise §B, mode S) */
   .metrics { flex-direction: row !important; overflow-x: auto !important; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
   .metrics .mcard { min-width: 64%; scroll-snap-align: start; flex: 0 0 auto; }
+}
+
+/* ---------------- adaptive: notches / home indicator (safe-area) + touch targets */
+.stage-inner { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.ticker { padding-bottom: env(safe-area-inset-bottom, 0px); }
+html { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  .nav-item, .lang-btn, .src-btn, .eco { min-height: 42px; }
+  .pill, .lang-btn, .src-btn { min-width: 44px; justify-content: center; }
 }
 
 /* short landscape (phone sideways): compact header, subtitle hidden */

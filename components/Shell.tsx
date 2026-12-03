@@ -128,7 +128,7 @@ function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
 }
 
 /** HERO (spec v3 §A): sticky TopBar + title + pills + price strip +
- *  orbit: sphere in the CENTER, order book / F&G (left) and fan / timeline (right),
+ *  orbit: sphere in the CENTER, fan / timeline (left) and order book / F&G (right),
  *  metric cards — far left column, satellites — far right + below. */
 function HeroOrbit() {
   const { t } = useStore();
@@ -187,11 +187,11 @@ const heroCss = `
 .orbit-grid > .panel, .orbit-grid > .mc-sat { min-width: 0; min-height: 0; }
 /* CENTER — the sphere; around it panels, metrics (1-2) and satellites (17-18) at the edges */
 .orbit-grid > .g-sphere { grid-column: 6 / span 8; grid-row: 1 / -1; }
-/* around the sphere: order book + F&G (left), fan + timeline (right) */
-.orbit-grid > .g-book { grid-column: 3 / span 3; grid-row: 1 / span 3; }
-.orbit-grid > .g-fng { grid-column: 3 / span 3; grid-row: 4 / span 3; }
-.orbit-grid > .g-fan { grid-column: 14 / span 3; grid-row: 1 / span 3; }
-.orbit-grid > .g-timeline { grid-column: 14 / span 3; grid-row: 4 / span 3; }
+/* around the sphere: fan + timeline (left), order book + F&G (right) — pairs swapped */
+.orbit-grid > .g-fan { grid-column: 3 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-timeline { grid-column: 3 / span 3; grid-row: 4 / span 3; }
+.orbit-grid > .g-book { grid-column: 14 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-fng { grid-column: 14 / span 3; grid-row: 4 / span 3; }
 /* right arc — satellite cards (§B2) */
 .orbit-grid > .mr-1 { grid-column: 17 / span 2; grid-row: 1; }
 .orbit-grid > .mr-2 { grid-column: 17 / span 2; grid-row: 2; }

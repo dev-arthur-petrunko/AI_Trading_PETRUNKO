@@ -85,6 +85,7 @@ type Dict = {
   "ag.fundingImb": string;
   "ag.analyzing": string;
   "ag.crowd": string;
+  "ag.split": string;
   "ag.d7": string;
   // --- markets ---
   "mk.tv": string;
@@ -150,6 +151,10 @@ type Dict = {
   "tl.next": string;
   "tl.d7": string;
   "tl.window": string;
+  "tl.n": string;
+  "tl.bestSim": string;
+  "tl.up7": string;
+  "tl.median": string;
   // --- history ---
   "hs.title": Val;
   "hs.stats": string;
@@ -276,7 +281,12 @@ type Dict = {
   "sat.imbalance": string;
   // --- small widgets ---
   "fng.range": string;
+  "fng.d24": string;
+  "fng.d7": string;
+  "fng.range7": string;
   "ob.imbalance": string;
+  "ob.spread": string;
+  "ob.depth": string;
   "ob.loading": string;
   "lc.candles": string;
   // --- risk rows ---
@@ -327,7 +337,7 @@ const en: Dict = {
   "agents.bull": "BULL AGENTS", "agents.bear": "BEAR AGENTS",
   "ag.analog": "analog", "ag.imbalance": "imbalance {v} {s}", "ag.median7": "median 7d {v}",
   "ag.core": "P↑ {v} → core", "ag.risk": "risk: {e}", "ag.fundingImb": "funding/imbalance",
-  "ag.analyzing": "analyzing…", "ag.crowd": "CROWD · F&G", "ag.d7": "Δ7d",
+  "ag.analyzing": "analyzing…", "ag.crowd": "CROWD · F&G", "ag.split": "bulls vs bears", "ag.d7": "Δ7d",
 
   "mk.tv": "TradingView · Advanced Chart (official widget)",
   "mk.own": (f: string) => `${f} · LIVE`,
@@ -371,6 +381,7 @@ const en: Dict = {
   "tl.sim": "similarity", "tl.overlay": "OVERLAY:",
   "tl.then": "then (solid)", "tl.now": "NOW", "tl.next": "what came next",
   "tl.d7": "in 7d", "tl.window": "window {n} candles",
+  "tl.n": "analogs", "tl.bestSim": "best match", "tl.up7": "up in 7d", "tl.median": "median 7d",
 
   "hs.title": (f: string, note: string) => `History ${f} · ${note}`,
   "hs.stats": "History statistics",
@@ -455,7 +466,8 @@ const en: Dict = {
   "sat.vsBase": "vs “always up”", "sat.imbalance": "imbalance",
 
   "fng.range": "fear ↔ greed",
-  "ob.imbalance": "imbalance", "ob.loading": "loading the book…",
+  "fng.d24": "Δ24h", "fng.d7": "Δ7d", "fng.range7": "7d min–max",
+  "ob.imbalance": "imbalance", "ob.spread": "spread", "ob.depth": "depth", "ob.loading": "loading the book…",
   "lc.candles": "candles",
 
   "rk.skew": "position skew", "rk.normal": "normal", "rk.oiIn": "money entering", "rk.calm": "calm",
@@ -494,7 +506,7 @@ const uk: Dict = {
   "agents.bull": "BULL-АГЕНТИ", "agents.bear": "BEAR-АГЕНТИ",
   "ag.analog": "аналог", "ag.imbalance": "дисбаланс {v} {s}", "ag.median7": "медіана 7д {v}",
   "ag.core": "P↑ {v} → ядро", "ag.risk": "ризик: {e}", "ag.fundingImb": "funding/дисбаланс",
-  "ag.analyzing": "аналіз…", "ag.crowd": "НАТРІП · F&G", "ag.d7": "Δ7д",
+  "ag.analyzing": "аналіз…", "ag.crowd": "НАТРІП · F&G", "ag.split": "бики проти ведмедів", "ag.d7": "Δ7д",
 
   "mk.tv": "TradingView · Advanced Chart (офіційний віджет)",
   "mk.own": (f: string) => `${f} · LIVE`,
@@ -538,6 +550,7 @@ const uk: Dict = {
   "tl.sim": "схожість", "tl.overlay": "НАКЛАДАННЯ:",
   "tl.then": "тоді (суцільна)", "tl.now": "ЗАРАЗ", "tl.next": "що було далі",
   "tl.d7": "за 7д", "tl.window": "вікно {n} свічок",
+  "tl.n": "аналогів", "tl.bestSim": "краща схожість", "tl.up7": "плюсових 7д", "tl.median": "медіана 7д",
 
   "hs.title": (f: string, note: string) => `Історія ${f} · ${note}`,
   "hs.stats": "Статистика історії",
@@ -622,7 +635,8 @@ const uk: Dict = {
   "sat.vsBase": "vs «завжди вгору»", "sat.imbalance": "дисбаланс",
 
   "fng.range": "страх ↔ жадність",
-  "ob.imbalance": "дисбаланс", "ob.loading": "завантаження стакану…",
+  "fng.d24": "Δ24г", "fng.d7": "Δ7д", "fng.range7": "мін–макс 7д",
+  "ob.imbalance": "дисбаланс", "ob.spread": "спред", "ob.depth": "глибина", "ob.loading": "завантаження стакану…",
   "lc.candles": "свічок",
 
   "rk.skew": "перекос позицій", "rk.normal": "норма", "rk.oiIn": "гроші входять у ринок", "rk.calm": "спокійно",

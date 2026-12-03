@@ -12,7 +12,7 @@ import { Style } from "@/components/Style";
  *    numbers taken from that window), then TRANSMITS the packet along a cable to
  *    the central NEURAL SPHERE (core flashes + counter "RECV");
  *  - agents EXCHANGE readings when they talk (speech = what THEY took from their
- *    current window), with a transparent dome of their own colour;
+ *    current window), wrapped in a holo scan-ring in their own colour;
  *  - cables between agents (team/cross), gaze logic, hops, cursor tracking;
  *  - eco / prefers-reduced-motion → quiet static mode.
  */
@@ -163,14 +163,14 @@ function shortEvent(e: { kind: string; side?: string; price?: number; sym?: stri
 // ---------------------------------------------------------------- one agent (primitive)
 
 export function Agent({
-  idx, side, look, hop, calm, dome, radar, speech, thought, size, flip,
+  idx, side, look, hop, calm, holo, radar, speech, thought, size, flip,
 }: {
   idx: number;
   side: Side;
   look: Look;
   hop: number;
   calm: boolean;
-  dome?: boolean;
+  holo?: boolean;
   radar?: ScanView | null;
   flip?: boolean;
   speech?: string | null;
@@ -185,7 +185,12 @@ export function Agent({
       className={`agent a-${side}${hop ? " hop" : ""}${calm ? " calm" : ""}`}
       style={{ width: size, height: size, "--bd": `${delay}s`, "--bl": `${blinkDur}s` } as React.CSSProperties}
     >
-      {dome && <span className={`dome d-${side}`} aria-hidden />}
+      {holo && (
+        <span className={`holo h-${side}`} aria-hidden>
+          <i className="h-ring" />
+          <i className="h-sweep" />
+        </span>
+      )}
       <div className="agent-bob">
         <svg viewBox="0 0 24 24" aria-hidden focusable="false">
           <ellipse className="body" cx="12" cy="12.3" rx="9.5" ry="9.9" />
@@ -775,7 +780,7 @@ export function DashboardAgents() {
               look={looks[idx] ?? { x: 0, y: 0 }}
               hop={hops[idx] ?? 0}
               calm={calm}
-              dome={!!inDialog}
+              holo={!!inDialog}
               radar={calm ? null : radarView.current[idx]}
               flip={(overlayRef.current?.clientWidth ?? 0) > 0 && p.x > (overlayRef.current!.clientWidth - 300)}
               speech={inDialog ? (d!.a === idx ? d!.lineA : d!.lineB) : null}
@@ -854,6 +859,11 @@ export function MoodSquad() {
         <span className="dim">{t("ag.crowd")}</span>
         <span className={`ms-v ${bullN >= 3 ? "bull" : "bear"}`}>{v}</span>
         <span className="dim">{fng?.label ?? "…"}</span>
+        <span className="ms-split" title={t("ag.split")}>
+          <b className="bull">▲{bullN}</b>
+          <b className="bear">▼{total - bullN}</b>
+          <i className="dim">{Math.round((bullN / total) * 100)}%</i>
+        </span>
       </div>
       <div className="ms-row">
         <svg className="ms-cables" viewBox="0 0 100 40" preserveAspectRatio="none">
@@ -873,7 +883,7 @@ export function MoodSquad() {
               look={looks[i] ?? { x: 0, y: 0 }}
               hop={0}
               calm={calm}
-              dome={!!dialog && (dialog.a === i || dialog.b === i)}
+              holo={!!dialog && (dialog.a === i || dialog.b === i)}
               radar={null}
               speech={dialog && (dialog.a === i || dialog.b === i) ? (dialog.a === i ? dialog.line : "…") : null}
               thought={null}
@@ -984,39 +994,36 @@ const agentCss = `
 }
 .agent.hop { animation: ag-hop 0.65s cubic-bezier(0.34, 0.12, 0.28, 1) 1; }
 
-/* dome over a talking agent — small, glassy, transparent colour of their side */
-.dome {
-  position: absolute; left: 50%; bottom: 6%;
-  width: 168%; aspect-ratio: 2 / 1.02;
-  transform: translateX(-50%);
-  border-radius: 50% 50% 18% 18% / 82% 82% 10% 10%;
-  border: 1px solid; border-bottom: none;
+/* holo scan-ring over a talking agent (replaces the old glass dome):
+   intro-loading style — rotating dashed ring + conic sweep + soft glow */
+.holo {
+  position: absolute; left: 50%; top: 52%;
+  width: 196%; aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
   pointer-events: none; z-index: 1;
-  animation: dome-in 0.3s ease both, dome-pulse 1.6s ease-in-out 0.3s infinite;
+  --hc: rgba(45, 212, 255, 0.9);
+  animation: holo-in 0.28s ease both, holo-pulse 1.6s ease-in-out 0.3s infinite;
 }
-.dome::before {
-  content: ""; position: absolute; left: 16%; right: 16%; top: 12%; height: 34%;
-  border-radius: 50%; border-top: 1px solid rgba(255, 255, 255, 0.45);
-  opacity: 0.7; pointer-events: none;
+.holo.h-bull { --hc: rgba(25, 245, 138, 0.9); }
+.holo.h-bear { --hc: rgba(255, 59, 92, 0.9); }
+.holo i { position: absolute; inset: 0; display: block; border-radius: 50%; }
+.holo .h-ring {
+  border: 1px dashed var(--hc);
+  box-shadow: 0 0 calc(var(--u) * 9) color-mix(in srgb, var(--hc) 38%, transparent);
+  animation: holo-spin 5.5s linear infinite;
 }
-.dome::after {
-  content: ""; position: absolute; left: 18%; right: 18%; bottom: -3px; height: 3px;
-  border-radius: 50%; filter: blur(2px); opacity: 0.8;
+.holo .h-sweep {
+  background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--hc) 60%, transparent) 82%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  animation: holo-spin 1.5s linear infinite;
 }
-.dome.d-bull {
-  border-color: rgba(25, 245, 138, 0.75);
-  background: radial-gradient(130% 140% at 50% 125%, rgba(25,245,138,0.22), rgba(25,245,138,0.05) 62%, rgba(25,245,138,0) 84%);
-  box-shadow: 0 0 calc(var(--u) * 9) rgba(25, 245, 138, 0.3), inset 0 0 calc(var(--u) * 10) rgba(25, 245, 138, 0.08);
+@keyframes holo-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
-.dome.d-bull::after { background: rgba(25, 245, 138, 0.7); }
-.dome.d-bear {
-  border-color: rgba(255, 59, 92, 0.75);
-  background: radial-gradient(130% 140% at 50% 125%, rgba(255,59,92,0.22), rgba(255,59,92,0.05) 62%, rgba(255,59,92,0) 84%);
-  box-shadow: 0 0 calc(var(--u) * 9) rgba(255, 59, 92, 0.3), inset 0 0 calc(var(--u) * 10) rgba(255, 59, 92, 0.08);
-}
-.dome.d-bear::after { background: rgba(255, 59, 92, 0.7); }
-@keyframes dome-in { from { opacity: 0; transform: translateX(-50%) scale(0.55); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
-@keyframes dome-pulse { 0%,100% { opacity: 0.88; } 50% { opacity: 1; } }
+@keyframes holo-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+@keyframes holo-spin { to { transform: rotate(360deg); } }
 
 /* radar scope — scanning the current window */
 .radar {
@@ -1170,11 +1177,15 @@ const moodCss = `
   margin-bottom: calc(var(--u) * 5);
 }
 .ms-v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ms-split { margin-left: auto; display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); font-variant-numeric: tabular-nums; }
+.ms-split b { font-weight: 700; }
+.ms-split i { font-style: normal; opacity: 0.75; }
+@container panel (max-width: 230px) { .ms-split { display: none; } }
 .ms-row { position: relative; display: flex; gap: calc(var(--u) * 4); justify-content: center; padding-top: calc(var(--u) * 16); }
 .ms-slot { position: relative; display: flex; }
 .ms-cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .ms-cables .cable { stroke: #2DD4FF; stroke-width: 1.4; }
 .mood-squad .speech { font-size: calc(var(--fs-xs) * 0.72); padding: calc(var(--u)*3) calc(var(--u)*5); }
-.mood-squad .dome { width: 158%; }
+.mood-squad .holo { width: 180%; }
 @media (max-width: 1024px) { .mood-squad { --ag-mini: calc(var(--u) * 20); } }
 `;

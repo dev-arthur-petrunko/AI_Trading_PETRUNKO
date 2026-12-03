@@ -13,9 +13,10 @@ export function OrderBook() {
   const asks = depth?.asks ?? [];
   const mid = stat?.price ?? ((bids[0]?.[0] ?? 0) + (asks[0]?.[0] ?? 0)) / 2;
 
-  // levels per side: as many as FIT the container height, min 4 (Exercise D)
+  // TOTAL levels (asks + bids) that FIT the container height, min 6 — the book
+  // must always show both sides; each side gets half of the visible window.
   const bookRef = useRef<HTMLDivElement>(null);
-  const [maxRows, setMaxRows] = useState(8);
+  const [fitRows, setFitRows] = useState(10);
   useEffect(() => {
     const el = bookRef.current;
     if (!el) return;
@@ -24,8 +25,8 @@ export function OrderBook() {
       const rowH = row ? row.getBoundingClientRect().height : 24;
       const h = el.clientHeight;
       if (h < 4) return;
-      const n = Math.max(4, Math.min(8, Math.floor((h + 2) / (rowH + 2))));
-      setMaxRows((v) => (v === n ? v : n));
+      const n = Math.max(6, Math.min(16, Math.floor((h + 2) / (rowH + 2))));
+      setFitRows((v) => (v === n ? v : n));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -34,22 +35,37 @@ export function OrderBook() {
     return () => { ro.disconnect(); clearInterval(iv); };
   }, []);
 
-  const { rows, maxQty, wallLevel } = useMemo(() => {
-    const b = bids.slice(0, maxRows);
-    const a = asks.slice(0, maxRows);
+  const { rows, maxQty, wallLevel, bidN, askN } = useMemo(() => {
+    const askN = Math.max(1, Math.floor(fitRows / 2));
+    const bidN = Math.max(1, fitRows - askN);
+    // asks worst → best on top, bids best → worst below (best ask meets best bid)
+    const a = asks.slice(0, askN).reverse();
+    const b = bids.slice(0, bidN);
     const all = [...b, ...a];
     const maxQty = Math.max(1e-9, ...all.map(([, q]) => q));
     // wall = largest single level (highlighted + pulsing)
     let wall: [number, number] | null = null;
     for (const lvl of all) if (!wall || lvl[1] > wall[1]) wall = lvl;
     const rows = [
-      ...b.map(([p, q]) => ({ side: "bid" as const, p, q })),
       ...a.map(([p, q]) => ({ side: "ask" as const, p, q })),
+      ...b.map(([p, q]) => ({ side: "bid" as const, p, q })),
     ];
-    return { rows, maxQty, wallLevel: wall };
-  }, [depth, maxRows]);
+    return { rows, maxQty, wallLevel: wall, bidN, askN };
+  }, [depth, fitRows]);
 
   const imbalance = depth?.imbalance ?? 0;
+
+  // spread + visible-depth totals (top levels that actually fit the window)
+  const bookStats = useMemo(() => {
+    const b = bids.slice(0, bidN);
+    const a = asks.slice(0, askN);
+    const sum = (arr: [number, number][]) => arr.reduce((s, [p, q]) => s + p * q, 0);
+    const bestBid = b[0]?.[0];
+    const bestAsk = a[0]?.[0];
+    const spread = bestBid !== undefined && bestAsk !== undefined ? bestAsk - bestBid : undefined;
+    const bps = spread !== undefined && mid > 0 ? (spread / mid) * 1e4 : undefined;
+    return { bidUsd: sum(b), askUsd: sum(a), spread, bps, levels: b.length + a.length };
+  }, [bids, asks, bidN, askN, mid]);
 
   return (
     <div className="ob">
@@ -63,6 +79,22 @@ export function OrderBook() {
           <span className="dim">{t("ob.imbalance")} {imbalance >= 0 ? "+" : ""}{(imbalance * 100).toFixed(1)}%</span>
           <span className="bear">ASK {Math.round((0.5 - imbalance / 2) * 100)}%</span>
         </div>
+        <div className="ob-meta mono">
+          <span>
+            <i className="dim">{t("ob.spread")}</i>
+            <b className="cy">
+              {bookStats.spread !== undefined ? `${fmtPrice(bookStats.spread, symbol)} · ${bookStats.bps?.toFixed(3)}bp` : "—"}
+            </b>
+          </span>
+          <span>
+            <i className="dim">{t("ob.depth")} · {bookStats.levels} lvl</i>
+            <b>
+              <span className="bull">${fmtCompact(bookStats.bidUsd)}</span>
+              <span className="dim"> / </span>
+              <span className="bear">${fmtCompact(bookStats.askUsd)}</span>
+            </b>
+          </span>
+        </div>
       </div>
 
       <div className="book" ref={bookRef}>
@@ -71,7 +103,7 @@ export function OrderBook() {
           const isWall = wallLevel && r.p === wallLevel[0] && r.q === wallLevel[1];
           const w = (r.q / maxQty) * 100;
           return (
-            <div className={`lvl ${r.side}`} key={`${r.side}-${r.p}-${i}`} data-prio={i >= 4 ? "3" : undefined}>
+            <div className={`lvl ${r.side}`} key={`${r.side}-${r.p}-${i}`}>
               <div
                 className={`fill ${isWall ? "wall" : ""}`}
                 style={{
@@ -110,9 +142,13 @@ export function OrderBook() {
         .imb-bar { position: relative; height: calc(var(--u) * 8); background: rgba(255,59,92,0.2); overflow: hidden; }
         .imb-bid { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(25,245,138,0.35); border-right: 2px solid var(--bull); transition: width 0.6s ease; }
         .imb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(216,230,245,0.5); }
-        .imb-lbl { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 0.85); margin-top: calc(var(--u) * 3); letter-spacing: 0.06em; }
+        .imb-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 2) calc(var(--u) * 5); font-size: var(--fs-xs); margin-top: calc(var(--u) * 3); letter-spacing: 0.06em; }
+        .ob-meta { display: flex; justify-content: space-between; gap: calc(var(--u) * 8); flex-wrap: wrap; font-size: calc(var(--fs-xs) * 0.92); margin-top: calc(var(--u) * 4); letter-spacing: 0.04em; }
+        .ob-meta span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 5); min-width: 0; }
+        .ob-meta i { font-style: normal; white-space: nowrap; text-transform: uppercase; }
+        .ob-meta b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .book { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-        .lvl { position: relative; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); padding: calc(var(--u) * 2) calc(var(--u) * 6); min-height: calc(var(--u) * 18); }
+        .lvl { position: relative; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-s); padding: calc(var(--u) * 2) calc(var(--u) * 6); min-height: calc(var(--u) * 18); }
         .lvl .fill { position: absolute; top: 0; bottom: 0; transition: width 0.4s ease; }
         .lvl .fill.wall { animation: wallPulse 1.1s ease-in-out infinite; }
         @keyframes wallPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
