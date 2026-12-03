@@ -168,12 +168,12 @@ export function AnalogTimeline() {
         .chart-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .hist { flex: 1; min-height: 0; width: 100%; }
         .hist .hit:hover { filter: brightness(1.6) drop-shadow(0 0 4px ${COLORS.cyan}); }
-        .axis { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); font-size: var(--fs-xs); color: var(--dim); letter-spacing: 0.08em; margin-top: calc(var(--u) * 3); }
+        .axis { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); font-size: calc(var(--fs-xs) * 1.06); color: var(--dim); letter-spacing: 0.08em; margin-top: calc(var(--u) * 3); }
         .axis span { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .axis span:nth-child(2) { text-align: center; }
         .axis span:nth-child(3) { text-align: right; }
         /* headline analog stats — real counts from the fetched list */
-        .atl-stats { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 4) calc(var(--u) * 10); font-size: calc(var(--fs-xs) * 0.95); border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 4); }
+        .atl-stats { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 4) calc(var(--u) * 10); font-size: calc(var(--fs-xs) * 1.05); border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 4); }
         .atl-stats span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); min-width: 0; }
         .atl-stats i { font-style: normal; letter-spacing: 0.05em; white-space: nowrap; text-transform: uppercase; }
         .atl-stats b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -215,8 +215,8 @@ function buildBuckets(data: ListResp | null): Bucket[] {
     const sim = best?.sim ?? 0;
     out.push({
       x: i * step,
-      w: Math.max(1.5, step - 1.5),
-      h: sim > 0 ? 14 + sim * 74 : 6,
+      w: Math.max(1.6, step - 1.2),
+      h: sim > 0 ? 16 + sim * 72 : 8,
       sim,
       label: best ? best.label : md(bt0),
       analog: best,

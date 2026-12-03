@@ -112,18 +112,20 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 /* corner marks sit UNDER the header/body text (z-index) — they decorate the frame
    and can never cover the title or content, even in narrow container-query headers */
-.panel-corner { position: absolute; z-index: 1; width: calc(var(--u) * 10); height: calc(var(--u) * 10); pointer-events: none; }
+/* compact gutter brackets: painted only in the frame zone [6u, 6u+2px],
+   all head/body text starts at ≥14u → a mark can never cross a glyph */
+.panel-corner { position: absolute; z-index: 1; width: calc(var(--u) * 6); height: calc(var(--u) * 6); pointer-events: none; }
 /* corner marks — inside the border radius so the panel silhouette stays intact */
-.panel-corner.tl { top: calc(var(--u) * 13); left: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
-.panel-corner.tr { top: calc(var(--u) * 13); right: calc(var(--u) * 13); border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
-.panel-corner.bl { bottom: calc(var(--u) * 13); left: calc(var(--u) * 13); border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
-.panel-corner.br { bottom: calc(var(--u) * 13); right: calc(var(--u) * 13); border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+.panel-corner.tl { top: calc(var(--u) * 6); left: calc(var(--u) * 6); border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.panel-corner.tr { top: calc(var(--u) * 6); right: calc(var(--u) * 6); border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+.panel-corner.bl { bottom: calc(var(--u) * 6); left: calc(var(--u) * 6); border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.panel-corner.br { bottom: calc(var(--u) * 6); right: calc(var(--u) * 6); border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
 
 .panel-head {
   position: relative;
   z-index: 2;
   display: flex; align-items: center; gap: calc(var(--u) * 7);
-  padding: calc(var(--u) * 7) calc(var(--u) * 10);
+  padding: calc(var(--u) * 7) calc(var(--u) * 16);
   border-bottom: 1px solid rgba(27, 58, 92, 0.7);
   background: rgba(8, 16, 30, 0.35);
   font-family: "JetBrains Mono", monospace;
@@ -141,7 +143,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 @keyframes dotBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .panel-head .spacer { flex: 1; }
-.panel-body { flex: 1; min-height: 0; position: relative; z-index: 2; padding: calc(var(--u) * 10); overflow: hidden; }
+.panel-body { flex: 1; min-height: 0; position: relative; z-index: 2; padding: calc(var(--u) * 14); overflow: hidden; }
 .panel-body.flush { padding: 0; }
 
 /* panel entrance (intro) */
@@ -164,7 +166,7 @@ html { scroll-padding-top: calc(var(--u) * 72); }
 }
 /* panel header scales from the container width, not the screen */
 @container panel (max-width: 330px) {
-  .panel-head { font-size: clamp(8px, 3.1cqw, 11px); letter-spacing: 0.1em; gap: clamp(3px, 1.6cqw, 7px); padding: clamp(3px, 1.8cqw, 7px) clamp(4px, 2.4cqw, 10px); }
+  .panel-head { font-size: clamp(8px, 3.1cqw, 11px); letter-spacing: 0.1em; gap: clamp(3px, 1.6cqw, 7px); padding: clamp(3px, 1.8cqw, 7px) clamp(9px, 6.4cqw, 22px); }
   .panel-head .ico { font-size: clamp(8px, 3.4cqw, 12px); }
 }
 @container panel (max-width: 230px) {

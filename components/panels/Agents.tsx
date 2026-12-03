@@ -12,7 +12,7 @@ import { Style } from "@/components/Style";
  *    numbers taken from that window), then TRANSMITS the packet along a cable to
  *    the central NEURAL SPHERE (core flashes + counter "RECV");
  *  - agents EXCHANGE readings when they talk (speech = what THEY took from their
- *    current window), wrapped in a holo scan-ring in their own colour;
+ *    current window), announced by expanding sonar pings in their own colour;
  *  - cables between agents (team/cross), gaze logic, hops, cursor tracking;
  *  - eco / prefers-reduced-motion → quiet static mode.
  */
@@ -163,14 +163,14 @@ function shortEvent(e: { kind: string; side?: string; price?: number; sym?: stri
 // ---------------------------------------------------------------- one agent (primitive)
 
 export function Agent({
-  idx, side, look, hop, calm, holo, radar, speech, thought, size, flip,
+  idx, side, look, hop, calm, sonar, radar, speech, thought, size, flip,
 }: {
   idx: number;
   side: Side;
   look: Look;
   hop: number;
   calm: boolean;
-  holo?: boolean;
+  sonar?: boolean;
   radar?: ScanView | null;
   flip?: boolean;
   speech?: string | null;
@@ -185,10 +185,11 @@ export function Agent({
       className={`agent a-${side}${hop ? " hop" : ""}${calm ? " calm" : ""}`}
       style={{ width: size, height: size, "--bd": `${delay}s`, "--bl": `${blinkDur}s` } as React.CSSProperties}
     >
-      {holo && (
-        <span className={`holo h-${side}`} aria-hidden>
-          <i className="h-ring" />
-          <i className="h-sweep" />
+      {sonar && (
+        <span className={`sonar h-${side}`} aria-hidden>
+          <i />
+          <i />
+          <i />
         </span>
       )}
       <div className="agent-bob">
@@ -780,7 +781,7 @@ export function DashboardAgents() {
               look={looks[idx] ?? { x: 0, y: 0 }}
               hop={hops[idx] ?? 0}
               calm={calm}
-              holo={!!inDialog}
+              sonar={!!inDialog}
               radar={calm ? null : radarView.current[idx]}
               flip={(overlayRef.current?.clientWidth ?? 0) > 0 && p.x > (overlayRef.current!.clientWidth - 300)}
               speech={inDialog ? (d!.a === idx ? d!.lineA : d!.lineB) : null}
@@ -883,7 +884,7 @@ export function MoodSquad() {
               look={looks[i] ?? { x: 0, y: 0 }}
               hop={0}
               calm={calm}
-              holo={!!dialog && (dialog.a === i || dialog.b === i)}
+              sonar={!!dialog && (dialog.a === i || dialog.b === i)}
               radar={null}
               speech={dialog && (dialog.a === i || dialog.b === i) ? (dialog.a === i ? dialog.line : "…") : null}
               thought={null}
@@ -994,36 +995,29 @@ const agentCss = `
 }
 .agent.hop { animation: ag-hop 0.65s cubic-bezier(0.34, 0.12, 0.28, 1) 1; }
 
-/* holo scan-ring over a talking agent (replaces the old glass dome):
-   intro-loading style — rotating dashed ring + conic sweep + soft glow */
-.holo {
+/* sonar ping — expanding radio rings over a talking agent (replaces the dome):
+   concentric waves ripple outward in the agent's colour, like a live uplink burst */
+.sonar {
   position: absolute; left: 50%; top: 52%;
-  width: 196%; aspect-ratio: 1 / 1;
+  width: 160%; aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
   pointer-events: none; z-index: 1;
-  --hc: rgba(45, 212, 255, 0.9);
-  animation: holo-in 0.28s ease both, holo-pulse 1.6s ease-in-out 0.3s infinite;
 }
-.holo.h-bull { --hc: rgba(25, 245, 138, 0.9); }
-.holo.h-bear { --hc: rgba(255, 59, 92, 0.9); }
-.holo i { position: absolute; inset: 0; display: block; border-radius: 50%; }
-.holo .h-ring {
-  border: 1px dashed var(--hc);
-  box-shadow: 0 0 calc(var(--u) * 9) color-mix(in srgb, var(--hc) 38%, transparent);
-  animation: holo-spin 5.5s linear infinite;
+.sonar i {
+  position: absolute; inset: 0; display: block; border-radius: 50%;
+  border: 1.5px solid var(--sc);
+  opacity: 0;
+  animation: sonarPing 1.7s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 }
-.holo .h-sweep {
-  background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--hc) 60%, transparent) 82%, transparent 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
-  animation: holo-spin 1.5s linear infinite;
+.sonar i:nth-child(2) { animation-delay: 0.56s; }
+.sonar i:nth-child(3) { animation-delay: 1.12s; }
+.sonar.h-bull { --sc: rgba(25, 245, 138, 0.85); }
+.sonar.h-bear { --sc: rgba(255, 59, 92, 0.85); }
+@keyframes sonarPing {
+  0% { transform: scale(0.7); opacity: 0; }
+  18% { opacity: 0.95; }
+  100% { transform: scale(1.85); opacity: 0; }
 }
-@keyframes holo-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-@keyframes holo-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
-@keyframes holo-spin { to { transform: rotate(360deg); } }
 
 /* radar scope — scanning the current window */
 .radar {
@@ -1186,6 +1180,6 @@ const moodCss = `
 .ms-cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .ms-cables .cable { stroke: #2DD4FF; stroke-width: 1.4; }
 .mood-squad .speech { font-size: calc(var(--fs-xs) * 0.72); padding: calc(var(--u)*3) calc(var(--u)*5); }
-.mood-squad .holo { width: 180%; }
+.mood-squad .sonar { width: 150%; }
 @media (max-width: 1024px) { .mood-squad { --ag-mini: calc(var(--u) * 20); } }
 `;

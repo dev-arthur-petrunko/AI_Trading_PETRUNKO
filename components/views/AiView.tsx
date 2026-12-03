@@ -312,7 +312,7 @@ const aiCss = `
 .ks { font-size: calc(var(--fs-xs) * 0.76); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .note { font-size: calc(var(--fs-xs) * 0.86); line-height: 1.55; margin-top: calc(var(--u) * 8); border-left: 2px solid var(--amber); padding-left: calc(var(--u) * 8); }
 .tbl { height: 100%; overflow: auto; font-size: calc(var(--fs-xs) * 0.9); }
-.tbl .h, .tbl .r { display: grid; grid-template-columns: 1.1fr 0.7fr 0.9fr 0.9fr 1.3fr 0.8fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 9); align-items: center; }
+.tbl .h, .tbl .r { display: grid; grid-template-columns: 1.1fr 0.7fr 0.9fr 0.9fr 1.3fr 0.8fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 14); align-items: center; }
 .ai-monthly .tbl .h, .ai-monthly .tbl .r { grid-template-columns: 1.1fr 0.8fr 0.9fr 1.3fr 0.8fr; }
 .tbl .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.8); }
 .tbl .r { border-bottom: 1px solid rgba(27,58,92,0.35); font-variant-numeric: tabular-nums; }

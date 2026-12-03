@@ -143,20 +143,20 @@ export function FngGauge() {
       <MoodSquad />
 
       <Style>{`
-        .fng { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: calc(var(--u) * 3); }
-        .gauge { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(var(--u) * 148); }
-        .legend { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 0.95); letter-spacing: 0.06em; margin-top: calc(var(--u) * -2); }
+        .fng { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: calc(var(--u) * 7); }
+        .gauge { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(var(--u) * 230); }
+        .legend { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 1.04); letter-spacing: 0.06em; margin-top: calc(var(--u) * -2); }
         /* real-history readouts: sparkline + Δ24h / Δ7d / 7d min–max */
-        .fng-hist { flex: 0 0 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
-        .fng-spark { display: block; width: 100%; height: calc(var(--u) * 26); }
-        .fng-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 3) calc(var(--u) * 6); font-size: calc(var(--fs-xs) * 0.92); }
+        .fng-hist { flex: 0 0 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+        .fng-spark { display: block; width: 100%; height: calc(var(--u) * 42); }
+        .fng-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 3) calc(var(--u) * 6); font-size: calc(var(--fs-xs) * 1.02); }
         .fng-stats span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); min-width: 0; }
         .fng-stats i { font-style: normal; letter-spacing: 0.06em; white-space: nowrap; }
         .fng-stats b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
         /* compact crowd in a narrow panel */
-        .fng .mood-squad { --ag-mini: calc(var(--u) * 17); margin-top: calc(var(--u) * 3); }
-        .fng .ms-head { margin-bottom: calc(var(--u) * 3); font-size: calc(var(--fs-xs) * 0.86); gap: calc(var(--u) * 5); }
-        .fng .ms-row { padding-top: calc(var(--u) * 9); gap: calc(var(--u) * 3); }
+        .fng .mood-squad { --ag-mini: calc(var(--u) * 21); margin-top: calc(var(--u) * 5); }
+        .fng .ms-head { margin-bottom: calc(var(--u) * 4); font-size: calc(var(--fs-xs) * 0.94); gap: calc(var(--u) * 5); }
+        .fng .ms-row { padding-top: calc(var(--u) * 11); gap: calc(var(--u) * 3); }
       `}</Style>
     </div>
   );

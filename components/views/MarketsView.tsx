@@ -65,7 +65,7 @@ export function MarketsView() {
         .mk-ob { grid-column: span 3; }
         .mk-table { grid-column: span 9; }
         .mkt { height: 100%; overflow: auto; font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs); }
-        .mkt .h, .mkt .r { display: grid; grid-template-columns: 40px 1fr 1.3fr 1fr 1.2fr 1.2fr 1.2fr 1fr; gap: calc(var(--u) * 8); padding: calc(var(--u) * 5) calc(var(--u) * 10); align-items: center; }
+        .mkt .h, .mkt .r { display: grid; grid-template-columns: 40px 1fr 1.3fr 1fr 1.2fr 1.2fr 1.2fr 1fr; gap: calc(var(--u) * 8); padding: calc(var(--u) * 5) calc(var(--u) * 14); align-items: center; }
         .mkt .h { color: var(--dim); letter-spacing: 0.1em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); }
         .mkt .r { cursor: pointer; border-bottom: 1px solid rgba(27,58,92,0.35); transition: background 0.15s; }
         .mkt .r:hover { background: rgba(45,212,255,0.07); }

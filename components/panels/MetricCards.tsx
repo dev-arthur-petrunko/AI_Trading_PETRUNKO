@@ -147,13 +147,13 @@ export function MetricCards() {
         );
       })}
       <Style>{`
-        /* satellite cards sit directly in the HERO grid (cells ml-1..6 set by class) */
-        .dash-grid .ml-1 { grid-column: 1 / span 2; grid-row: 1; }
-        .dash-grid .ml-2 { grid-column: 1 / span 2; grid-row: 2; }
-        .dash-grid .ml-3 { grid-column: 1 / span 2; grid-row: 3; }
-        .dash-grid .ml-4 { grid-column: 1 / span 2; grid-row: 4; }
-        .dash-grid .ml-5 { grid-column: 1 / span 2; grid-row: 5; }
-        .dash-grid .ml-6 { grid-column: 1 / span 2; grid-row: 6; }
+        /* left card column: swapped with fan/timeline → cards hug the sphere (4-5, 2-wide) */
+        .dash-grid .ml-1 { grid-column: 4 / span 2; grid-row: 1; }
+        .dash-grid .ml-2 { grid-column: 4 / span 2; grid-row: 2; }
+        .dash-grid .ml-3 { grid-column: 4 / span 2; grid-row: 3; }
+        .dash-grid .ml-4 { grid-column: 4 / span 2; grid-row: 4; }
+        .dash-grid .ml-5 { grid-column: 4 / span 2; grid-row: 5; }
+        .dash-grid .ml-6 { grid-column: 4 / span 2; grid-row: 6; }
         /* “FROM CORE” chip — a small tag above the first card’s header (§B4) */
         .from-core {
           position: absolute; top: calc(var(--u) * -10); left: 0; z-index: 3;

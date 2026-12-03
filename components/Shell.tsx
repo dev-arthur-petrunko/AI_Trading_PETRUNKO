@@ -128,8 +128,9 @@ function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
 }
 
 /** HERO (spec v3 §A): sticky TopBar + title + pills + price strip +
- *  orbit: sphere in the CENTER, fan / timeline (left) and order book / F&G (right),
- *  metric cards — far left column, satellites — far right + below. */
+ *  orbit: sphere in the CENTER, panels at the far edges and cards hugging the sphere —
+ *  fan/timeline — far left (1-3), metrics — left card column (4-5),
+ *  satellites — right card column (14-15), order book / F&G — far right (16-18). */
 function HeroOrbit() {
   const { t } = useStore();
   return (
@@ -185,19 +186,21 @@ const heroCss = `
   transition: grid-template-columns 0.3s ease, grid-template-rows 0.3s ease;
 }
 .orbit-grid > .panel, .orbit-grid > .mc-sat { min-width: 0; min-height: 0; }
-/* CENTER — the sphere; around it panels, metrics (1-2) and satellites (17-18) at the edges */
+/* CENTER — the sphere; around it panels and cards at the edges.
+   COLUMN SWAP (user request, both sides): the panel column trades places with the
+   card column, each KEEPING ITS OWN WIDTH — left: [cards|panels] → [panels|cards],
+   right: [panels|cards] → [cards|panels]. Sphere (6-13) untouched. */
 .orbit-grid > .g-sphere { grid-column: 6 / span 8; grid-row: 1 / -1; }
-/* around the sphere: fan + timeline (left), order book + F&G (right) — pairs swapped */
-.orbit-grid > .g-fan { grid-column: 3 / span 3; grid-row: 1 / span 3; }
-.orbit-grid > .g-timeline { grid-column: 3 / span 3; grid-row: 4 / span 3; }
-.orbit-grid > .g-book { grid-column: 14 / span 3; grid-row: 1 / span 3; }
-.orbit-grid > .g-fng { grid-column: 14 / span 3; grid-row: 4 / span 3; }
-/* right arc — satellite cards (§B2) */
-.orbit-grid > .mr-1 { grid-column: 17 / span 2; grid-row: 1; }
-.orbit-grid > .mr-2 { grid-column: 17 / span 2; grid-row: 2; }
-.orbit-grid > .mr-3 { grid-column: 17 / span 2; grid-row: 3; }
-.orbit-grid > .mr-4 { grid-column: 17 / span 2; grid-row: 4; }
-.orbit-grid > .mr-5 { grid-column: 17 / span 2; grid-row: 5 / span 2; }
+.orbit-grid > .g-fan { grid-column: 1 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-timeline { grid-column: 1 / span 3; grid-row: 4 / span 3; }
+.orbit-grid > .g-book { grid-column: 16 / span 3; grid-row: 1 / span 3; }
+.orbit-grid > .g-fng { grid-column: 16 / span 3; grid-row: 4 / span 3; }
+/* card columns hug the sphere (2-wide, unchanged width) — satellite cards (§B2) */
+.orbit-grid > .mr-1 { grid-column: 14 / span 2; grid-row: 1; }
+.orbit-grid > .mr-2 { grid-column: 14 / span 2; grid-row: 2; }
+.orbit-grid > .mr-3 { grid-column: 14 / span 2; grid-row: 3; }
+.orbit-grid > .mr-4 { grid-column: 14 / span 2; grid-row: 4; }
+.orbit-grid > .mr-5 { grid-column: 14 / span 2; grid-row: 5 / span 2; }
 
 /* orbit breathing (≥1100px): a card recedes inside its cell —
    the orbital step meets margin+gap and never reaches the neighbour */
@@ -255,7 +258,7 @@ function EventsSection() {
           <LiveFeed />
         </Panel>
         <Panel title={t("p.tape")} icon="↧" delay={160} className="g-tape" flush>
-          <div style={{ padding: "calc(var(--u) * 8)", height: "100%" }}>
+          <div style={{ padding: "calc(var(--u) * 14)", height: "100%" }}>
             <ExecutionTape />
           </div>
         </Panel>

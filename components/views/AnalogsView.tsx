@@ -90,7 +90,7 @@ export function AnalogsView() {
         .an-list { grid-column: span 4; }
         .an-how { grid-column: span 4; }
         .lst { height: 100%; overflow: auto; font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs); }
-        .lst .h, .lst .r { display: grid; grid-template-columns: 1.2fr 1fr 0.9fr 0.9fr 0.9fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 5) calc(var(--u) * 9); align-items: center; }
+        .lst .h, .lst .r { display: grid; grid-template-columns: 1.2fr 1fr 0.9fr 0.9fr 0.9fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 5) calc(var(--u) * 14); align-items: center; }
         .lst .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); }
         .lst .r { cursor: pointer; border-bottom: 1px solid rgba(27,58,92,0.35); position: relative; }
         .lst .r:hover { background: rgba(45,212,255,0.07); }

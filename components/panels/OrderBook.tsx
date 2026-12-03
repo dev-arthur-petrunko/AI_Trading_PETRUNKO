@@ -22,16 +22,19 @@ export function OrderBook() {
     if (!el) return;
     const measure = () => {
       const row = el.querySelector(".lvl") as HTMLElement | null;
-      const rowH = row ? row.getBoundingClientRect().height : 24;
+      // natural row height: flex can compress a row (clientHeight), but never its
+      // content (scrollHeight) — measuring the compressed value overestimates how
+      // many rows fit and locks the book in a clipped state.
+      const rowH = row ? Math.max(row.getBoundingClientRect().height, row.scrollHeight) : 24;
       const h = el.clientHeight;
       if (h < 4) return;
-      const n = Math.max(6, Math.min(16, Math.floor((h + 2) / (rowH + 2))));
+      const n = Math.max(6, Math.min(24, Math.floor((h + 2) / (rowH + 2))));
       setFitRows((v) => (v === n ? v : n));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    const iv = setInterval(measure, 2500);
+    const iv = setInterval(measure, 1200);
     return () => { ro.disconnect(); clearInterval(iv); };
   }, []);
 
@@ -76,7 +79,7 @@ export function OrderBook() {
         </div>
         <div className="imb-lbl mono">
           <span className="bull">BID {Math.round((0.5 + imbalance / 2) * 100)}%</span>
-          <span className="dim">{t("ob.imbalance")} {imbalance >= 0 ? "+" : ""}{(imbalance * 100).toFixed(1)}%</span>
+          <span className="dim" data-prio="2">{t("ob.imbalance")} {imbalance >= 0 ? "+" : ""}{(imbalance * 100).toFixed(1)}%</span>
           <span className="bear">ASK {Math.round((0.5 - imbalance / 2) * 100)}%</span>
         </div>
         <div className="ob-meta mono">
@@ -86,7 +89,7 @@ export function OrderBook() {
               {bookStats.spread !== undefined ? `${fmtPrice(bookStats.spread, symbol)} · ${bookStats.bps?.toFixed(3)}bp` : "—"}
             </b>
           </span>
-          <span>
+          <span data-prio="2">
             <i className="dim">{t("ob.depth")} · {bookStats.levels} lvl</i>
             <b>
               <span className="bull">${fmtCompact(bookStats.bidUsd)}</span>
@@ -137,26 +140,34 @@ export function OrderBook() {
       </div>
 
       <Style>{`
-        .ob { display: flex; flex-direction: column; height: 100%; gap: calc(var(--u) * 5); min-height: 0; }
+        .ob { display: flex; flex-direction: column; height: 100%; gap: calc(var(--u) * 4); min-height: 0; }
         .imb { flex: 0 0 auto; }
-        .imb-bar { position: relative; height: calc(var(--u) * 8); background: rgba(255,59,92,0.2); overflow: hidden; }
+        .imb-bar { position: relative; height: calc(var(--u) * 7); background: rgba(255,59,92,0.2); overflow: hidden; }
         .imb-bid { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(25,245,138,0.35); border-right: 2px solid var(--bull); transition: width 0.6s ease; }
         .imb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(216,230,245,0.5); }
-        .imb-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 2) calc(var(--u) * 5); font-size: var(--fs-xs); margin-top: calc(var(--u) * 3); letter-spacing: 0.06em; }
-        .ob-meta { display: flex; justify-content: space-between; gap: calc(var(--u) * 8); flex-wrap: wrap; font-size: calc(var(--fs-xs) * 0.92); margin-top: calc(var(--u) * 4); letter-spacing: 0.04em; }
+        .imb-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 2) calc(var(--u) * 5); font-size: calc(var(--fs-xs) * 1.04); margin-top: calc(var(--u) * 2); letter-spacing: 0.06em; }
+        .ob-meta { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); flex-wrap: wrap; font-size: calc(var(--fs-xs) * 0.96); margin-top: calc(var(--u) * 3); letter-spacing: 0.04em; }
         .ob-meta span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 5); min-width: 0; }
         .ob-meta i { font-style: normal; white-space: nowrap; text-transform: uppercase; }
         .ob-meta b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .book { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-        .lvl { position: relative; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-s); padding: calc(var(--u) * 2) calc(var(--u) * 6); min-height: calc(var(--u) * 18); }
+        /* rows keep their natural height (never flex-shrunk → text can't be clipped);
+           when the window shrinks the row count re-measures instead */
+        .lvl { position: relative; flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; font-size: calc(var(--fs-s) * 1.12); padding: calc(var(--u) * 1.5) calc(var(--u) * 7); min-height: calc(var(--u) * 20); }
         .lvl .fill { position: absolute; top: 0; bottom: 0; transition: width 0.4s ease; }
         .lvl .fill.wall { animation: wallPulse 1.1s ease-in-out infinite; }
         @keyframes wallPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
         .lvl .px, .lvl .qty { position: relative; z-index: 1; }
         .lvl .qty { color: var(--ink); font-variant-numeric: tabular-nums; }
-        .mid { display: flex; justify-content: space-between; font-size: var(--fs-s); color: var(--cyan); letter-spacing: 0.08em; border-top: 1px dashed rgba(27,58,92,0.8); padding-top: calc(var(--u) * 4); }
-        .wall-tag { font-size: calc(var(--fs-xs) * 0.9); }
+        .mid { display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; font-size: calc(var(--fs-s) * 1.08); color: var(--cyan); letter-spacing: 0.08em; border-top: 1px dashed rgba(27,58,92,0.8); padding-top: calc(var(--u) * 2); }
+        .wall-tag { font-size: calc(var(--fs-xs) * 0.9); margin-left: auto; padding-left: calc(var(--u) * 6); white-space: nowrap; }
+        /* narrow book: MID alone on its line — the wall tag returns on wider panels */
+        @container panel (max-width: 205px) { .wall-tag { display: none; } }
         .empty { color: var(--dim); font-size: var(--fs-xs); }
+        /* phone: tall --u makes the desktop row min-height wasteful — compact rows, both sides stay visible */
+        @media (max-width: 699px) {
+          .lvl { font-size: var(--fs-s); padding: calc(var(--u) * 2) calc(var(--u) * 5); min-height: calc(var(--u) * 14); }
+        }
       `}</Style>
     </div>
   );
