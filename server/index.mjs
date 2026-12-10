@@ -70,19 +70,55 @@ const KIND_ICON = { trade: "TRADE", whale: "WHALE", wall: "WALL", ai: "AI", sys:
 let lastEvPush = 0;
 
 function pushEvent(ev) {
-  // live feed shows the focused symbol + global AI/system notes (keeps FPS at 60)
-  const isFocused = !ev.sym || ev.sym === focus;
+  // keep an event only when some client watches its symbol; each client then
+  // receives the ones matching its own focus (a global focus made open tabs
+  // steal events from each other)
   const global = ev.kind === "ai" || ev.kind === "sys";
-  if (!global && !isFocused) return;
+  const wanted = !ev.sym || focusCount.get(ev.sym) > 0;
+  if (!global && !wanted) return;
   const now = Date.now();
   if (ev.kind !== "sys" && ev.kind !== "ai" && now - lastEvPush < 400) return;
   if (ev.kind !== "sys" && ev.kind !== "ai") lastEvPush = now;
   evLog.unshift({ ...ev, id: ++seq, icon: KIND_ICON[ev.kind] || "DATA" });
   if (evLog.length > MAX_EVENTS) evLog.pop();
-  broadcast({ type: "event", ev: evLog[0] });
+  sendEvent(evLog[0]);
 }
 
-let focus = "BTC";
+function sendEvent(ev) {
+  const s = JSON.stringify({ type: "event", ev });
+  const global = ev.kind === "ai" || ev.kind === "sys";
+  for (const c of wss.clients) {
+    if (c.readyState !== WebSocket.OPEN) continue;
+    if (!global && ev.sym && ev.sym !== c._focus) continue;
+    c.send(s);
+  }
+}
+
+function batchFor(socket) {
+  const global = (ev) => ev.kind === "ai" || ev.kind === "sys";
+  return evLog.filter((e) => global(e) || !e.sym || e.sym === socket._focus).slice(0, 60);
+}
+
+// per-connection focus bookkeeping
+const focusCount = new Map();
+
+function bump(m, k, d) {
+  const n = (m.get(k) || 0) + d;
+  if (n > 0) m.set(k, n);
+  else m.delete(k);
+}
+
+function setFocus(socket, sym) {
+  if (socket._focus === sym) return;
+  if (socket._focus) bump(focusCount, socket._focus, -1);
+  socket._focus = sym;
+  if (sym) bump(focusCount, sym, 1);
+}
+
+/** Symbols somebody is actually looking at — what the depth poller should follow. */
+function focusedSymbols() {
+  return focusCount.size ? [...focusCount.keys()] : ["BTC"];
+}
 
 // live price tick (≥1/s per spec), throttled to 1 Hz
 let lastPush = 0;
@@ -144,11 +180,14 @@ startFeeds({
       });
     }
   },
-  onDepth: (id, bids, asks, ts) => {
+  onDepth: (id, bids, asks, ts, src) => {
     const bv = bids.reduce((a, [p, q]) => a + p * q, 0);
     const av = asks.reduce((a, [p, q]) => a + p * q, 0);
     const imbalance = bv + av ? (bv - av) / (bv + av) : 0;
-    analysis.depth[id] = { imbalance, bids, asks, ts };
+    const prev = analysis.depth[id];
+    // both sockets push the book; don't let a non-active source overwrite a fresh one
+    if (src && src !== activeSource() && prev?.src === activeSource() && Date.now() - prev.arrivedAt < 3000) return;
+    analysis.depth[id] = { imbalance, bids, asks, ts, src, arrivedAt: Date.now() };
 
     // wall detection: a single level ≥3% of the top-20 book and ≥ $2M
     const now = Date.now();
@@ -179,6 +218,7 @@ startFeeds({
   onHealth: () => broadcast({ type: "health", alive: state.alive, ws: state.wsUp, latency: state.latency, active: activeSource() }),
   onStats: (stats) => broadcast({ type: "tick", stats, latency: state.latency }),
   onDegraded: () => log("both sources unavailable — trying the fallback path"),
+  onError: (m) => log(`exchange: ${m}`),
 });
 
 function pushLive(symbol, obj) {
@@ -189,6 +229,8 @@ function pushLive(symbol, obj) {
 }
 
 // ---------------------------------------------------------------- HTTP
+
+const depthInflight = new Map(); // sym -> in-flight fetchDepth promise
 
 function json(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -265,13 +307,24 @@ const httpServer = http.createServer(async (req, res) => {
       if (!IDS.includes(sym)) return json(res, 400, { error: "unknown symbol" });
       const c = analysis.depth[sym];
       if (c && Date.now() - c.ts < 4000) return json(res, 200, c);
-      const d = await fetchDepth(sym);
-      analysis.depth[sym] = d;
-      return json(res, 200, d);
+      // one upstream call at a time per symbol: parallel requests would otherwise
+      // each hit Binance REST (the cache only lives 4s)
+      let flight = depthInflight.get(sym);
+      if (!flight) {
+        flight = fetchDepth(sym)
+          .then((d) => {
+            analysis.depth[sym] = { ...d, arrivedAt: Date.now() };
+            return d;
+          })
+          .finally(() => depthInflight.delete(sym));
+        depthInflight.set(sym, flight);
+      }
+      return json(res, 200, await flight);
     }
 
     if (p === "/api/forecast") {
       const sym = (u.searchParams.get("symbol") || "BTC").toUpperCase();
+      if (!IDS.includes(sym)) return json(res, 400, { error: "unknown symbol" });
       return json(res, 200, {
         symbol: sym,
         forecast: forecastBrief(sym),
@@ -370,7 +423,9 @@ httpServer.on("upgrade", (req, socket, head) => {
 wss.on("connection", (socket) => {
   socket._subs = new Set();
   socket.isAlive = true;
+  setFocus(socket, "BTC");
   socket.on("pong", () => (socket.isAlive = true));
+  socket.on("close", () => setFocus(socket, null));
 
   socket.on("message", (raw) => {
     let msg;
@@ -383,7 +438,7 @@ wss.on("connection", (socket) => {
       const sym = String(msg.symbol).toUpperCase();
       const tf = ["1m", "5m", "1h", "1d"].includes(msg.tf) ? msg.tf : "1h";
       socket._subs.add(sym);
-      focus = sym;
+      setFocus(socket, sym);
       socket.send(JSON.stringify({ type: "klines", symbol: sym, tf, candles: readCandles(sym, tf, 600) }));
       const d = analysis.depth[sym];
       if (d) socket.send(JSON.stringify({ type: "depth", symbol: sym, ...d }));
@@ -401,7 +456,7 @@ wss.on("connection", (socket) => {
   });
 
   socket.send(JSON.stringify({ type: "hello", ts: Date.now(), source: state.source, active: activeSource(), latency: state.latency, stats: state.stats }));
-  socket.send(JSON.stringify({ type: "event-batch", events: evLog.slice(0, 60) }));
+  socket.send(JSON.stringify({ type: "event-batch", events: batchFor(socket) }));
   socket.send(JSON.stringify({ type: "tick", stats: state.stats, latency: state.latency }));
   if (fng) socket.send(JSON.stringify({ type: "fng", fng }));
   if (rank) socket.send(JSON.stringify({ type: "rank", rank }));
@@ -426,7 +481,9 @@ async function topUpLoop() {
         await topUp(s.id, "5m");
         await topUp(s.id, "1h");
         await topUp(s.id, "1d");
-      } catch {}
+      } catch (e) {
+        log(`topUp ${s.id}: ${e.message}`);
+      }
       await sleep(80);
     }
     // sync newly closed 1m bars to connected charts
@@ -437,13 +494,19 @@ async function topUpLoop() {
 
 async function depthLoop() {
   while (true) {
-    try {
-      const d = await fetchDepth(focus);
-      analysis.depth[focus] = d;
-      sendSubscribed(focus, { type: "depth", symbol: focus, ...d });
-      broadcastDepthOnly(focus, d);
-    } catch {}
-    await sleep(3500);
+    const syms = focusedSymbols();
+    const per = Math.max(700, Math.floor(3500 / syms.length));
+    for (const sym of syms) {
+      try {
+        const d = await fetchDepth(sym);
+        analysis.depth[sym] = { ...d, arrivedAt: Date.now() };
+        sendSubscribed(sym, { type: "depth", symbol: sym, ...d });
+        broadcastDepthOnly(sym, d);
+      } catch (e) {
+        log(`depth ${sym}: ${e.message}`);
+      }
+      await sleep(per);
+    }
   }
 }
 
@@ -503,6 +566,10 @@ async function main() {
   setAux({ fng: fng?.value ?? null });
   startAccumulator(log);
 
+  // the API must answer while history loads — a hung CoinGecko call used to
+  // keep :8787 dark for the whole boot
+  httpServer.listen(PORT, () => log(`listening on :${PORT} · ws /ws`));
+
   log("loading history…");
   try {
     await ensureHistory(log);
@@ -513,7 +580,6 @@ async function main() {
   // background deep crawl (does not block readiness)
   deepHistoryLoop(log, (sym) => {
     markDirty(sym);
-    lastBacktestStale = true;
   }).catch((e) => log(`deep history error: ${e.message}`));
 
   // analysis workers: forecast ≈ every 60s, backtest when ready
@@ -521,12 +587,7 @@ async function main() {
 
   topUpLoop();
   depthLoop();
-
-  httpServer.listen(PORT, () => log(`listening on :${PORT} · ws /ws`));
 }
-
-let lastBacktestStale = false;
-void lastBacktestStale;
 
 main().catch((e) => {
   console.error("fatal", e);

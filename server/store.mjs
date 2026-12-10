@@ -11,6 +11,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 export const db = new DatabaseSync(path.join(DATA_DIR, "market.db"));
 db.exec(`
 PRAGMA journal_mode=WAL;
+PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS candles(
   symbol TEXT NOT NULL, tf TEXT NOT NULL, t INTEGER NOT NULL,
   o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL, v REAL NOT NULL,

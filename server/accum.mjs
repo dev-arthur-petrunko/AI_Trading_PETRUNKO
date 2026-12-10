@@ -108,15 +108,18 @@ export function setAux(patch) {
 const dayOf = (ts) => `strftime('%Y-%m-%d', ${ts} / 1000, 'unixepoch')`;
 const monthOf = (ts) => `strftime('%Y-%m', ${ts} / 1000, 'unixepoch')`;
 
-/** Daily rollups from hourly ones (recompute today + yesterday, just in case). */
-export function rollupDaily(symbol) {
+/** Daily rollups from hourly ones. `days > 0` limits the window — the hourly timer only
+ *  needs today + yesterday; the startup pass stays full so history is never left stale. */
+export function rollupDaily(symbol, days = 0) {
+  const win = days > 0 ? `AND ${dayOf("ts")} >= date('now', '-${days} day', 'utc')` : "";
   const sql = `
     INSERT INTO ai_rollup_daily(symbol, day, n, probUpAvg, probDownAvg, confAvg,
       priceClose, rsiAvg, fngAvg, imbalanceAvg, fundingAvg, hitRate, baseline)
     SELECT symbol, ${dayOf("ts")} AS day, COUNT(*),
       AVG(probUp), AVG(probDown), AVG(confidence),
       NULL, AVG(rsi), AVG(fng), AVG(imbalance), AVG(funding), AVG(hitRate), AVG(baseline)
-    FROM ai_snapshots WHERE symbol = ? GROUP BY day
+    FROM ai_snapshots WHERE symbol = ? ${win}
+    GROUP BY day
     ON CONFLICT(symbol, day) DO UPDATE SET
       n=excluded.n, probUpAvg=excluded.probUpAvg, probDownAvg=excluded.probDownAvg,
       confAvg=excluded.confAvg, rsiAvg=excluded.rsiAvg, fngAvg=excluded.fngAvg,
@@ -129,7 +132,7 @@ export function rollupDaily(symbol) {
       WHERE s.symbol = a.symbol AND ${dayOf("s.ts")} = a.day
       ORDER BY ts DESC LIMIT 1) AS priceClose
     FROM (SELECT DISTINCT ${dayOf("ts")} AS day, symbol FROM ai_snapshots
-          WHERE symbol = ?) a
+          WHERE symbol = ? ${win}) a
   `).all(symbol);
   const upd = db.prepare(`UPDATE ai_rollup_daily SET priceClose = ? WHERE symbol = ? AND day = ?`);
   for (const r of closes) if (r.priceClose !== null && r.priceClose !== undefined) upd.run(r.priceClose, symbol, r.day);
@@ -160,9 +163,9 @@ export function rollupMonthly(symbol) {
   for (const r of closes) if (r.priceClose !== null && r.priceClose !== undefined) upd.run(r.priceClose, symbol, r.month);
 }
 
-export function rollupAll() {
+export function rollupAll(days = 0) {
   for (const sym of IDS) {
-    rollupDaily(sym);
+    rollupDaily(sym, days);
     rollupMonthly(sym);
   }
 }
@@ -216,10 +219,10 @@ export function aiSeries(symbol, level = "hourly", limit = 48) {
 let timer = null;
 
 /** One-off “catch-up” snapshot + rollup (called at startup and hourly). */
-export function tickOnce() {
+export function tickOnce(days = 0) {
   try {
     const n = snapshotAll();
-    rollupAll();
+    rollupAll(days);
     return n;
   } catch (e) {
     console.warn("[accum]", e.message);
@@ -230,10 +233,10 @@ export function tickOnce() {
 /** Start the hourly cycle (plus a quick first tick at startup if the hour has passed). */
 export function startAccumulator(log = console.log) {
   if (timer) return;
-  const first = tickOnce();
+  const first = tickOnce(); // full pass once, so old days are never left unrolled
   log(`[accum] hourly accumulator started, snapshots: ${first} coins`);
   timer = setInterval(() => {
-    const n = tickOnce();
+    const n = tickOnce(2);
     if (n) log(`[accum] hourly snapshot: ${n} coins, rows in DB: ${aiState().hourly.count}`);
   }, HOUR);
   // don't let the timer block process exit

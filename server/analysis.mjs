@@ -20,13 +20,16 @@ export const analysis = {
   dirty: new Set(),
   lastForecast: {},
   ready: false,
-  forecastsDone: false,
+  backtestTries: {}, // sym -> attempts (a never-computed backtest must not block readiness forever)
+  backtestGaveUp: {},
   log: () => {},
 };
 
 const FORECAST_TTL = 60_000;
 const MICRO_TTL = 300_000;
 const BACKTEST_REFRESH = 20 * 60_000;
+const BACKTEST_RETRY = 60_000;
+const BACKTEST_MAX_TRIES = 3;
 const WORKERS = 2;
 
 // ---------------------------------------------------------------- worker pool
@@ -34,6 +37,7 @@ const WORKERS = 2;
 const queue = [];
 const pending = new Map(); // id -> {resolve, reject}
 const workers = [];
+const crashCount = {}; // worker index -> consecutive crashes (restart backoff)
 let nextId = 1;
 
 function spawnWorker(i) {
@@ -41,6 +45,7 @@ function spawnWorker(i) {
   w._busy = false;
   w._ids = new Set();
   w.on("message", (msg) => {
+    crashCount[i] = 0;
     w._busy = false;
     w._ids.delete(msg.id);
     const p = pending.get(msg.id);
@@ -57,8 +62,15 @@ function spawnWorker(i) {
     w._ids.clear();
     const idx = workers.indexOf(w);
     if (idx >= 0) workers.splice(idx, 1);
-    analysis.log(`[analysis] worker ${i} crashed (${err?.message || err}) — restarting…`);
-    setTimeout(() => spawnWorker(i), 1500);
+    const n = (crashCount[i] = (crashCount[i] || 0) + 1);
+    if (n > 10) {
+      analysis.log(`[analysis] worker ${i} crashed ${n}× in a row — giving up on restart`);
+      return;
+    }
+    // fixed 1.5s restart turned a crashing worker into a hot loop
+    const delay = Math.min(60_000, 1000 * 2 ** Math.min(n, 6));
+    analysis.log(`[analysis] worker ${i} crashed (${err?.message || err}) — restart #${n} in ${delay / 1000}s`);
+    setTimeout(() => spawnWorker(i), delay);
   };
   w.on("error", fail);
   w.on("exit", (code) => { if (code !== 0) fail(new Error(`exit ${code}`)); });
@@ -152,7 +164,9 @@ async function microFor(sym) {
       const m = await fetchMicro(sym);
       analysis.micro[sym] = { ...(analysis.micro[sym] || {}), ...m };
       analysis.microAt[sym] = Date.now();
-    } catch {}
+    } catch (e) {
+      analysis.log(`[analysis] ${sym} micro: ${e.message}`);
+    }
   }
   const depth = analysis.depth[sym];
   return { ...(analysis.micro[sym] || {}), imbalance: depth?.imbalance ?? 0 };
@@ -194,13 +208,32 @@ export function requestForecast(sym, hooks = {}) {
 export function requestBacktest(sym, hooks = {}) {
   if (inflight.has(`b:${sym}`)) return;
   inflight.add(`b:${sym}`);
+  lastBacktestAt[sym] = Date.now();
   dispatch({ job: "backtest", sym })
     .then((res) => {
       analysis.backtests[sym] = res.backtest;
+      noteBacktestTry(sym, !!res.backtest?.computed, res.backtest?.note);
       hooks.onBacktest?.(sym, res.backtest);
     })
-    .catch((e) => analysis.log(`[analysis] ${sym} backtest: ${e.message}`))
+    .catch((e) => {
+      // used to be swallowed: a lost backtest then blocked `ready` forever
+      analysis.log(`[analysis] ${sym} backtest: ${e.message}`);
+      noteBacktestTry(sym, false, e.message);
+    })
     .finally(() => inflight.delete(`b:${sym}`));
+}
+
+/** Count attempts; after BACKTEST_MAX_TRIES a symbol stops blocking readiness. */
+function noteBacktestTry(sym, computed, why) {
+  if (computed) {
+    analysis.backtestGaveUp[sym] = false;
+    return;
+  }
+  analysis.backtestTries[sym] = (analysis.backtestTries[sym] || 0) + 1;
+  if (analysis.backtestTries[sym] >= BACKTEST_MAX_TRIES) {
+    analysis.backtestGaveUp[sym] = true;
+    analysis.log(`[analysis] ${sym} backtest unavailable after ${BACKTEST_MAX_TRIES} attempts (${why || "no data"}) — no longer blocking readiness`);
+  }
 }
 
 // ---------------------------------------------------------------- main loop
@@ -234,8 +267,11 @@ export async function startAnalysis(hooks = {}) {
         }
       }
 
-      // when the first forecast batch is complete → queue the backtests
-      if (!backtestsQueued && IDS.every((id) => analysis.forecasts[id])) {
+      // when the first forecast batch is complete → queue the backtests.
+      // `null` means "computed, not enough data"; undefined means "never ran".
+      // Treating null as pending (as before) meant one short-history coin
+      // blocked the backtest of all eight, forever.
+      if (!backtestsQueued && IDS.every((id) => analysis.forecasts[id] !== undefined)) {
         backtestsQueued = true;
         for (const id of IDS) requestBacktest(id, { onBacktest: hooks.onBacktest });
         log("[analysis] initial forecasts ready — starting the walk-forward backtest");
@@ -243,7 +279,16 @@ export async function startAnalysis(hooks = {}) {
 
       // periodic single-symbol backtest refresh, spread over time
       if (backtestsQueued) {
-        const pendingCount = IDS.filter((id) => !analysis.backtests[id]?.computed).length;
+        const isPending = (id) => !analysis.backtests[id]?.computed && !analysis.backtestGaveUp[id];
+        for (const id of IDS) {
+          if (!isPending(id)) continue;
+          // anything still pending after BACKTEST_RETRY is re-asked (worker crash,
+          // transient error) instead of waiting for a refresh that needs `ready`
+          if (now - (lastBacktestAt[id] || 0) > BACKTEST_RETRY && !inflight.has(`b:${id}`)) {
+            requestBacktest(id, { onBacktest: hooks.onBacktest });
+          }
+        }
+        const pendingCount = IDS.filter(isPending).length;
         if (pendingCount === 0 && !analysis.ready) {
           analysis.ready = true;
           log("[analysis] backtest ready for all coins");
@@ -251,7 +296,6 @@ export async function startAnalysis(hooks = {}) {
         }
         if (analysis.ready && now - Math.max(...IDS.map((id) => lastBacktestAt[id] || 0)) > BACKTEST_REFRESH) {
           const pick = IDS[Math.floor(Math.random() * IDS.length)];
-          lastBacktestAt[pick] = now;
           requestBacktest(pick, { onBacktest: hooks.onBacktest });
         }
       }

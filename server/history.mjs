@@ -44,7 +44,14 @@ async function backfillCoingecko(symbolId, cgId) {
   if (readCgDaily(symbolId).length > 400) return;
   try {
     const url = `https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=max`;
-    const r = await fetch(url, { headers: { "User-Agent": "ai-trading-petrunko/1.0" } });
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 15000);
+    let r;
+    try {
+      r = await fetch(url, { signal: ac.signal, headers: { "User-Agent": "ai-trading-petrunko/1.0" } });
+    } finally {
+      clearTimeout(tm);
+    }
     if (!r.ok) throw new Error(`CG HTTP ${r.status}`);
     const j = await r.json();
     const rows = j.map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: 0 }));
@@ -113,7 +120,8 @@ export async function topUp(symbolId, tf = "1h") {
     const res = await klines(symbolId, tf, hi > 0 ? hi : undefined, undefined);
     if (res.rows.length) insertCandles(symbolId, tf, res.rows);
     return res.rows.length;
-  } catch {
+  } catch (e) {
+    console.warn(`[history] ${symbolId} ${tf} topUp: ${e.message}`);
     return 0;
   }
 }

@@ -183,17 +183,21 @@ export async function fetchMicro(id) {
   try {
     const j = await jget(`${BB_REST}/v5/market/funding/history?category=linear&symbol=${s.bybit}&limit=1`);
     if (j.retCode === 0 && j.result?.list?.[0]) out.funding = +j.result.list[0].fundingRate;
-  } catch {}
+  } catch (e) {
+    report(`funding ${id}: ${e.message}`);
+  }
   try {
     const j = await jget(`${BB_REST}/v5/market/open-interest?category=linear&symbol=${s.bybit}&interval=1h&limit=26`);
-    if (j.retCode === 0 && j.result?.list?.length > 6) {
+    if (j.retCode === 0 && j.result?.list?.length >= 25) {
       const l = j.result.list.slice().reverse(); // ascending by time
       const last = +l[l.length - 1].openInterest;
       const ref = +l[l.length - 25].openInterest;
       if (ref > 0) out.oiChange = (last - ref) / ref;
       out.oi = last;
     }
-  } catch {}
+  } catch (e) {
+    report(`openInterest ${id}: ${e.message}`);
+  }
   return out;
 }
 
@@ -217,15 +221,35 @@ let cb = {};
 let bncHost = 0;
 let bncFail = 0;
 let timers = [];
+let reconnects = [];
 let stopped = false;
+
+/** Feed-level errors used to disappear into `catch {}` — send them to the server log. */
+function report(msg) {
+  if (cb.onError) cb.onError(msg);
+  else console.warn(`[exchange] ${msg}`);
+}
+
+function later(fn, ms) {
+  const t = setTimeout(() => {
+    reconnects = reconnects.filter((x) => x !== t);
+    fn();
+  }, ms);
+  reconnects.push(t);
+  return t;
+}
 
 function makeWs(url, onOpen, onMsg, onFail) {
   const ws = new WebSocket(url);
   ws.on("open", () => onOpen(ws));
   ws.on("message", (d) => {
-    try { onMsg(ws, JSON.parse(d.toString())); } catch {}
+    try {
+      onMsg(ws, JSON.parse(d.toString()));
+    } catch (e) {
+      report(`ws message: ${e.message}`);
+    }
   });
-  ws.on("error", () => {});
+  ws.on("error", (e) => report(`ws error: ${e?.message || e}`));
   ws.on("close", () => onFail());
   return ws;
 }
@@ -259,7 +283,7 @@ function connectBinance() {
       cb.onWs && cb.onWs("binance", false);
       bncFail++;
       if (bncFail >= 2) { bncHost = bncHost === 0 ? 1 : 0; bncFail = 0; }
-      setTimeout(connectBinance, 1500 + Math.random() * 2500);
+      later(connectBinance, 1500 + Math.random() * 2500);
     },
   );
 }
@@ -304,7 +328,7 @@ function connectBybit() {
       clearInterval(ping);
       state.wsUp.bybit = false;
       cb.onWs && cb.onWs("bybit", false);
-      setTimeout(connectBybit, 1500 + Math.random() * 2500);
+      later(connectBybit, 1500 + Math.random() * 2500);
     },
   );
 }
@@ -322,18 +346,42 @@ function handleBybit(msg) {
     for (const d of msg.data || [])
       cb.onM1?.(id, { t: +d.start, o: +d.open, h: +d.high, l: +d.low, c: +d.close, v: +d.volume, closed: !!d.confirm }, "bybit");
   } else if (kind === "orderbook") {
-    const d = msg.data;
-    if (msg.type === "snapshot" || msg.type === "delta") {
-      // bybit delta: qty "0" = remove. We keep simple full-replace via REST fallback if sparse.
-      cb.onDepth?.(
-        id,
-        (d.b || []).map((r) => [+r[0], +r[1]]),
-        (d.a || []).map((r) => [+r[0], +r[1]]),
-        +msg.ts,
-        "bybit",
-      );
-    }
+    if (msg.type === "snapshot" || msg.type === "delta") applyBybitBook(id, msg);
   }
+}
+
+// Bybit streams a snapshot and then incremental deltas — treating a delta as a full
+// book (old behaviour) threw away untouched levels, and a qty of "0" (level removal)
+// was kept as a zero-quantity level, so the imbalance was simply wrong.
+const bookState = new Map(); // id -> { bids: Map<price, qty>, asks: Map<price, qty> }
+
+function applyBybitBook(id, msg) {
+  const d = msg.data || {};
+  let st = bookState.get(id);
+  if (msg.type === "snapshot" || !st) {
+    st = { bids: new Map(), asks: new Map() };
+    bookState.set(id, st);
+  }
+  const upd = (m, rows) => {
+    for (const row of rows || []) {
+      const price = +row[0];
+      const qty = +row[1];
+      if (!Number.isFinite(price) || price <= 0) continue;
+      if (qty === 0) m.delete(price);
+      else if (Number.isFinite(qty)) m.set(price, qty);
+    }
+  };
+  upd(st.bids, d.b);
+  upd(st.asks, d.a);
+  const top = (m, desc) =>
+    [...m.entries()]
+      .sort((a, b) => (desc ? b[0] - a[0] : a[0] - b[0]))
+      .slice(0, 20);
+  const bids = top(st.bids, true);
+  const asks = top(st.asks, false);
+  if (!bids.length && !asks.length) return;
+  const raw = Number(msg.ts) || Date.now();
+  cb.onDepth?.(id, bids, asks, raw < 1e12 ? raw * 1000 : raw, "bybit"); // bybit may report seconds
 }
 
 export function startFeeds(hooks) {
@@ -359,6 +407,8 @@ export function stopFeeds() {
   stopped = true;
   timers.forEach(clearInterval);
   timers = [];
+  reconnects.forEach(clearTimeout);
+  reconnects = [];
   try { bncWs?.close(); } catch {}
   try { bbWs?.close(); } catch {}
 }
