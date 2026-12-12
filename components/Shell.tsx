@@ -133,6 +133,7 @@ function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
  *  satellites — right card column (14-15), order book / F&G — far right (16-18). */
 function HeroOrbit() {
   const { t } = useStore();
+  const fngTitle = useFngPanelTitle();
   return (
     <section className="hero" id="sec-hero">
       <TitleBlock />
@@ -144,7 +145,7 @@ function HeroOrbit() {
         <Panel title={t("p.book")} icon="⇅" delay={140} className="g-book">
           <OrderBook />
         </Panel>
-        <Panel title={t("p.fng")} icon="◔" delay={220} className="g-fng">
+        <Panel title={fngTitle} icon="◔" delay={220} className="g-fng">
           <FngGauge />
         </Panel>
         <Panel title={t("p.sphere")} icon="◉" delay={500} className="g-sphere">
@@ -172,6 +173,13 @@ function HeroOrbit() {
 function useHeroMoreLabel() {
   const { t } = useStore();
   return t("hero.more");
+}
+
+// F&G panel title: VIX for non-crypto assets, Fear & Greed for crypto (spec §C3/C4)
+function useFngPanelTitle() {
+  const { t, asset, assets } = useStore();
+  const vixMode = assets.length > 0 && asset !== undefined && asset.caps.hasFNG === false;
+  return vixMode ? t("vix.title") : t("p.fng");
 }
 
 const heroCss = `
@@ -370,13 +378,18 @@ function Content() {
 }
 
 function FooterLine() {
-  const { health, connected, symbol } = useStore();
+  const { health, connected, symbol, asset, t } = useStore();
+  // TradFi contracts: extra honesty line under the main disclaimer (spec §C4)
+  const tradfi = asset !== undefined && asset.caps.class !== "CRYPTO";
   return (
     <footer className="foot">
       <span className="mono dim">
         {symbol} · src {health.active.toUpperCase()} · ws {connected ? "●" : "○"} · binance {health.latency?.binance ?? 0}ms / bybit {health.latency?.bybit ?? 0}ms
       </span>
-      <Disclaimer compact />
+      <div className="foot-disc">
+        <Disclaimer compact />
+        {tradfi && <span className="foot-tradfi mono">{t("disclaimer.tradfi")}</span>}
+      </div>
       <EfoToggle />
       <Style>{`
         .foot {
@@ -385,7 +398,12 @@ function FooterLine() {
           border-top: 1px solid rgba(27,58,92,0.6);
           font-size: var(--fs-xs); flex: 0 0 auto;
         }
-        .foot .disclaimer { flex: 1; }
+        .foot .foot-disc { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: 0; }
+        .foot .disclaimer { margin: 0; }
+        .foot .foot-tradfi {
+          color: var(--dim); opacity: 0.8; font-size: calc(var(--fs-xs) * 0.92);
+          letter-spacing: 0.04em; text-align: center; line-height: 1.4;
+        }
         @media (max-width: 1099px), (orientation: portrait) and (max-width: 1499px) { .foot { flex-wrap: wrap; justify-content: center; } }
       `}</Style>
     </footer>

@@ -82,7 +82,8 @@ for (const [w, h] of SIZES) {
     if (res.sphere && (!res.sphere.round || !res.sphere.inside)) issues.push("sphere " + JSON.stringify(res.sphere));
     if (!res.sphere) issues.push("sphere missing");
 
-    await page.screenshot({ path: path.join(OUT, `${w}x${h}.png`), fullPage: false });
+    // spec §A: full-page screenshots at all 10 sizes
+    await page.screenshot({ path: path.join(OUT, `${w}x${h}.png`), fullPage: true });
   } catch (e) {
     issues.push("EXC " + String(e).slice(0, 160));
   }

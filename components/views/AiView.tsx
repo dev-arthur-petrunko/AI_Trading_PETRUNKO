@@ -5,6 +5,7 @@ import { Style } from "@/components/Style";
 import { Panel } from "@/components/Panel";
 import { useStore, apiGet } from "@/lib/store";
 import { COLORS, fmtPct, fmtPrice } from "@/lib/format";
+import { rsi as rsiCalc, realizedVol } from "@/lib/analyze";
 import { runAI, type AiInput, type AiVerdict } from "@/components/ai/engine";
 
 type AiState = {
@@ -37,10 +38,15 @@ export function useAiState() {
 
 /** Builds the AI-engine input from the current dashboard state + DB. */
 export function useAiInput(): AiInput | null {
-  const { symbol, stats, forecast, depth, fng, backtest } = useStore();
+  const { symbol, stats, forecast, depth, fng, backtest, candles } = useStore();
   const st = useAiState();
   if (!forecast || !st) return null;
   const micro = (forecast as { micro?: { funding?: number; oiChange?: number } }).micro || {};
+  // indicators straight from the loaded series — the model must never see a null
+  // that the dashboard itself computes every second (RSI from MetricCards)
+  const closes = candles.map((c) => c.c);
+  const rsi = closes.length > 15 ? rsiCalc(closes, 14) : null;
+  const volAnn = closes.length > 169 ? realizedVol(closes, 168, forecast.meta?.bpd ?? 24) : null;
   return {
     symbol,
     ts: Date.now(),
@@ -50,8 +56,8 @@ export function useAiInput(): AiInput | null {
     probFlat: forecast.probFlat,
     confidence: forecast.confidence,
     horizonDays: forecast.horizonDays,
-    rsi: null,
-    volAnn: null,
+    rsi,
+    volAnn,
     fng: fng?.value ?? null,
     imbalance: depth?.imbalance ?? null,
     funding: micro.funding ?? null,

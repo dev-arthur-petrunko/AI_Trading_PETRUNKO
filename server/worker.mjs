@@ -32,11 +32,12 @@ port.on("message", (msg) => {
 });
 
 function handleForecast(msg) {
-  const { id, sym, micro } = msg;
+  const { id, sym, micro, time } = msg;
   const sel = selectSeries(sym);
   if (!sel) return { id, ok: true, forecast: null, timeline: [], meta: null, sym };
   const { candles, windowLen, bpd, tf } = sel;
   const closes = candles.map((c) => c.c);
+  const trading = !!time?.tradingCalendar;
 
   // one scan feeds both the forecast (top-50) and the analog timeline (top-120)
   const pairs = scanPairs(closes, {
@@ -45,13 +46,14 @@ function handleForecast(msg) {
     refineTop: 900,
     stride: bpd === 24 ? 2 : 1,
     bpd,
+    trading,
   });
 
   const forecast = pairs.length
-    ? buildForecast(candles, { windowLen, bpd, top: 50, micro: micro || null, pairs: pairs.slice(0, 50) })
+    ? buildForecast(candles, { windowLen, bpd, top: 50, micro: micro || null, pairs: pairs.slice(0, 50), time: time || undefined })
     : null;
 
-  const timeline = buildAnalogs(candles, pairs, windowLen, bpd).map((a) => ({
+  const timeline = buildAnalogs(candles, pairs, windowLen, bpd, time || {}).map((a) => ({
     t: a.t,
     sim: a.sim,
     r7d: a.r7d,
@@ -65,12 +67,12 @@ function handleForecast(msg) {
     sym,
     forecast,
     timeline,
-    meta: { tf, windowLen, bpd, bars: candles.length, at: Date.now() },
+    meta: { tf, windowLen, bpd, bars: candles.length, at: Date.now(), cal: trading ? "trading" : "calendar" },
   };
 }
 
 function handleBacktest(msg) {
-  const { id, sym } = msg;
+  const { id, sym, time } = msg;
   const sel = selectSeries(sym);
   if (!sel) {
     const empty = emptyBacktest();
@@ -85,6 +87,7 @@ function handleBacktest(msg) {
     anchors: 52,
     top: 30,
     minConfidence: 0.15,
+    time: time || undefined,
   });
   backtest.tf = sel.tf;
   return { id, ok: true, sym, backtest };

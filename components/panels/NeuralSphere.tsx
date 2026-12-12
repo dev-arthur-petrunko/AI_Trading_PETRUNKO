@@ -725,6 +725,27 @@ export function NeuralSphere() {
     mount.addEventListener("pointermove", onMove);
     mount.addEventListener("pointerleave", onLeave);
 
+    // ---------- spec §B7: a hovered card turns the sphere gently towards it ----------
+    // soft bias (±0.25 rad) blended into the parallax target with the same 0.05 easing;
+    // off in eco/reduced (simple) — there only the ray highlight (Orbit) reacts.
+    let hoverYaw = 0, hoverPitch = 0, hoverYawCur = 0, hoverPitchCur = 0;
+    const onHoverCard = (e: Event) => {
+      const d = (e as CustomEvent).detail as { id?: string; on?: boolean; x?: number; y?: number };
+      if (!d?.on || simple || d.x === undefined || d.y === undefined) {
+        hoverYaw = 0; hoverPitch = 0;
+        return;
+      }
+      const r = mount.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dx = Math.max(-1, Math.min(1, (d.x - cx) / ((r.width / 2) || 1)));
+      const dy = Math.max(-1, Math.min(1, (d.y - cy) / ((r.height / 2) || 1)));
+      // direction from the sphere centre toward the pointer → tilt targets (sign = parallax's)
+      hoverYaw = dx * 0.25;
+      hoverPitch = dy * 0.25;
+    };
+    window.addEventListener("pt-hover", onHoverCard);
+
     const ray = new THREE.Raycaster();
     ray.params.Points = { threshold: 0.07 } as any;
 
@@ -800,8 +821,11 @@ export function NeuralSphere() {
       // autorotation 0.05 rev/s
       const speed = (simple ? 0.16 : Math.PI * 2 * 0.05) * dt;
       rotY += speed;
-      parallax.rotation.y += ((pointerInside ? ndc.x * 0.45 : 0) - parallax.rotation.y) * 0.05;
-      parallax.rotation.x += ((pointerInside ? -ndc.y * 0.3 : 0) - parallax.rotation.x) * 0.05;
+      // spec §B7: hovered card pulls the sphere gently (bias eases to 0 on pt-hover off)
+      hoverYawCur += (hoverYaw - hoverYawCur) * 0.05;
+      hoverPitchCur += (hoverPitch - hoverPitchCur) * 0.05;
+      parallax.rotation.y += ((pointerInside ? ndc.x * 0.45 : 0) + hoverYawCur - parallax.rotation.y) * 0.05;
+      parallax.rotation.x += ((pointerInside ? -ndc.y * 0.3 : 0) + hoverPitchCur - parallax.rotation.x) * 0.05;
       spin.rotation.y = rotY;
 
       // core heartbeat ~1 Hz + colour/brightness easing (always on top — depthTest:false)
@@ -910,6 +934,7 @@ export function NeuralSphere() {
         ro.disconnect();
         mount.removeEventListener("pointermove", onMove);
         mount.removeEventListener("pointerleave", onLeave);
+        window.removeEventListener("pt-hover", onHoverCard);
         disposeAnalog();
         for (const d of disposables) d.dispose();
         tex.dispose();
@@ -995,6 +1020,8 @@ export function NeuralSphere() {
 
       <div className="pole up">
         <span className="k">{t("sph.up")}</span>
+        {/* spec §B4: small chip strictly under the UP label, centred on the pole axis */}
+        {!p?.clearEdge && <div className="edge amber glow-amber">NO CLEAR EDGE</div>}
         <span className="v bull glow-bull">{p ? pct(p.probUp) : "—"}</span>
       </div>
       <div className="pole down">
@@ -1005,8 +1032,6 @@ export function NeuralSphere() {
         <span className="k">{t("sph.flat")}</span>
         <span className="v dim">{p ? pct(p.probFlat) : "—"}</span>
       </div>
-
-      {!p?.clearEdge && <div className="edge amber glow-amber">NO CLEAR EDGE</div>}
 
       <div className={"recv-badge mono"}>{t("sph.recv")} · {t("sph.coreToAi")}</div>
       <div className="summary mono">{p?.text ?? t("sph.loading")}</div>
@@ -1071,10 +1096,15 @@ const sphereCss = `
 .pole.down { bottom: calc((100% - var(--D, 86%)) / 2 + var(--u) * 2); left: 50%; transform: translateX(-50%); flex-direction: column-reverse; align-items: center; gap: 0; }
 .pole.flat { top: calc(50% + var(--D, 86%) * 0.42); right: calc(var(--u) * 4); flex-direction: column; align-items: flex-end; gap: 0; }
 .pole.flat .k, .pole.flat .v { font-size: var(--fs-s); letter-spacing: 0.14em; }
+/* spec §B4: NO CLEAR EDGE — small chip strictly under the UP label, centred in the pole column */
 .edge {
-  position: absolute; top: calc(var(--u) * 12); right: calc(var(--u) * 14);
-  font-family: "JetBrains Mono", monospace; font-size: var(--fs-s);
-  letter-spacing: 0.18em; animation: dotBlink 1.6s ease-in-out infinite;
+  position: static; align-self: center;
+  margin-top: calc(var(--u) * 4);
+  padding: calc(var(--u) * 1) calc(var(--u) * 5);
+  border: 1px solid currentColor; border-radius: calc(var(--u) * 2);
+  font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.82);
+  line-height: 1; letter-spacing: 0.18em; white-space: nowrap;
+  animation: dotBlink 1.6s ease-in-out infinite;
 }
 .summary {
   position: absolute; left: calc(var(--u) * 8); right: calc(var(--u) * 8);

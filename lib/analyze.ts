@@ -16,7 +16,18 @@ export type Analog = {
 
 export type Pair = { idx: number; cos: number; sim: number };
 
-export type MicroInputs = { imbalance?: number; funding?: number; oiChange?: number };
+export type MicroInputs = { imbalance?: number; funding?: number; oiChange?: number; fundZ?: number };
+
+/** Class-aware time settings (spec v3 §C3): crypto trades 365 days/year around
+ *  the clock; tradfi assets only on trading days (252 business days/year). */
+export type TimeScale = { daysPerYear?: number; tradingCalendar?: boolean };
+
+/** Bars a horizon spans: calendar days×bpd for crypto, 1/5/21 TRADING days for tradfi. */
+export function horizonBars(days: number, bpd: number, trading = false): number {
+  if (!trading) return Math.max(1, Math.round(days * bpd));
+  const td = days <= 1 ? 1 : days <= 7 ? 5 : days <= 30 ? 21 : Math.round(days * 5 / 7);
+  return Math.max(1, Math.round(td * bpd));
+}
 
 export type Weights = { analogs: number; technical: number; micro: number; regime: number };
 
@@ -126,13 +137,14 @@ export function bollinger(v: number[], p = 20, k = 2) {
   return { mid: m, up: m + k * s, dn: m - k * s, width: m ? (2 * k * s) / m : 0 };
 }
 
-/** Annualised volatility in % from log-returns; `bpd` scales the yearly cycle. */
-export function realizedVol(closes: ArrayLike<number>, bars: number, bpd = 24): number {
+/** Annualised volatility in % from log-returns; `bpd` scales the yearly cycle.
+ *  `daysPerYear` = 365 (crypto) or 252 (tradfi trading days, spec §C3). */
+export function realizedVol(closes: ArrayLike<number>, bars: number, bpd = 24, daysPerYear = 365): number {
   const n = Math.min(closes.length - 1, bars);
   if (n < 2) return 0;
   const r: number[] = [];
   for (let i = closes.length - n; i < closes.length; i++) r.push(Math.log(closes[i] / closes[i - 1]));
-  return std(r) * Math.sqrt(bpd * 365) * 100;
+  return std(r) * Math.sqrt(bpd * daysPerYear) * 100;
 }
 
 // ---------------------------------------------------------------- horizon
@@ -140,9 +152,10 @@ export function realizedVol(closes: ArrayLike<number>, bars: number, bpd = 24): 
 // Primary headline horizon = 7 days (spec's example wording), 1 day as fallback for thin history.
 const HORIZON_DAYS = [7, 1];
 
-/** Primary forecast horizon (days) that the history actually supports. */
-export function pickHorizonDays(n: number, windowLen: number, bpd = 24): number {
-  for (const d of HORIZON_DAYS) if (n >= windowLen + d * bpd + 5) return d;
+/** Primary forecast horizon (days) that the history actually supports.
+ *  With a trading calendar (tradfi) the horizon consumes 1/5/21 trading-day bars. */
+export function pickHorizonDays(n: number, windowLen: number, bpd = 24, trading = false): number {
+  for (const d of HORIZON_DAYS) if (n >= windowLen + horizonBars(d, bpd, trading) + 5) return d;
   return 0;
 }
 
@@ -154,6 +167,7 @@ export type ScanOptions = {
   refineTop?: number;
   stride?: number;
   bpd?: number; // bars per day (24 hourly / 1 daily)
+  trading?: boolean; // trading-day calendar → horizons in trading bars (§C3)
 };
 
 /**
@@ -171,8 +185,8 @@ export function scanPairs(closes: ArrayLike<number>, opts: ScanOptions = {}): Pa
   const refineN = opts.refineTop ?? 900;
   const stride = Math.max(1, opts.stride ?? 2);
 
-  const hDays = pickHorizonDays(n, W, bpd);
-  const exclude = hDays * bpd + 2; // never touch the most recent window (horizon + overlap)
+  const hDays = pickHorizonDays(n, W, bpd, !!opts.trading);
+  const exclude = horizonBars(hDays, bpd, !!opts.trading) + 2; // never touch the most recent window (horizon + overlap)
   const lastStart = n - W - exclude;
   if (lastStart < 4) return [];
 
@@ -235,9 +249,11 @@ function fwd(closes: ArrayLike<number>, i: number, bars: number): number {
   return closes[j] / closes[i] - 1;
 }
 
-/** Attach timestamps and forward returns to raw scan pairs. */
-export function buildAnalogs(candles: Candle[], pairs: Pair[], windowLen: number, bpd = 24): Analog[] {
+/** Attach timestamps and forward returns to raw scan pairs (horizon bars follow the
+ *  asset's calendar: 7/30 calendar days for crypto, 5/21 trading days for tradfi §C3). */
+export function buildAnalogs(candles: Candle[], pairs: Pair[], windowLen: number, bpd = 24, ts: TimeScale = {}): Analog[] {
   const closes = candles.map((c) => c.c);
+  const trading = !!ts.tradingCalendar;
   return pairs
     .map((p) => {
       const sig = p.idx + windowLen - 1;
@@ -246,9 +262,9 @@ export function buildAnalogs(candles: Candle[], pairs: Pair[], windowLen: number
         t,
         idx: sig,
         sim: p.sim,
-        r1d: fwd(closes, sig, 1 * bpd),
-        r7d: fwd(closes, sig, 7 * bpd),
-        r30d: fwd(closes, sig, 30 * bpd),
+        r1d: fwd(closes, sig, horizonBars(1, bpd, trading)),
+        r7d: fwd(closes, sig, horizonBars(7, bpd, trading)),
+        r30d: fwd(closes, sig, horizonBars(30, bpd, trading)),
         label: fmtDate(t),
       };
     })
@@ -278,14 +294,14 @@ export function technicalVote(closes: ArrayLike<number>): number {
   return clamp(0.3 * r + 0.3 * sig + 0.25 * trend + 0.15 * bbVote, 0, 1);
 }
 
-export function regimeVote(closes: ArrayLike<number>, bpd: number): number {
+export function regimeVote(closes: ArrayLike<number>, bpd: number, daysPerYear = 365): number {
   const v = Array.from(closes);
   const ef = emaSeries(v, 7 * bpd),
     es = emaSeries(v, 30 * bpd);
   const r = Math.log((ef[ef.length - 1] || 1) / (es[es.length - 1] || 1));
   let p = 0.5 + clamp(r * 25, -0.3, 0.3);
-  const volNow = realizedVol(v, 7 * bpd, bpd);
-  const volRef = realizedVol(v, 30 * bpd, bpd);
+  const volNow = realizedVol(v, 7 * bpd, bpd, daysPerYear);
+  const volRef = realizedVol(v, 30 * bpd, bpd, daysPerYear);
   if (volRef > 0 && volNow > volRef * 1.3) p = 0.5 + (p - 0.5) * 0.6; // high vol → doubt
   return clamp(p, 0, 1);
 }
@@ -293,11 +309,15 @@ export function regimeVote(closes: ArrayLike<number>, bpd: number): number {
 export function microVote(m: MicroInputs | null | undefined): number {
   if (!m) return 0.5;
   const imb = m.imbalance ?? 0; // -1..1, + = bid heavy
-  const fund = m.funding ?? 0; // e.g. 0.0001 = 0.01% per 8h
   const oi = m.oiChange ?? 0; // fraction
-  // contrarian funding: crowded longs (high funding) lean bearish
+  // contrarian funding: crowded longs (high funding) lean bearish.
+  // Tradfi passes fundZ (§C3 — scaled on the class median); crypto keeps the
+  // absolute threshold on the raw per-8h rate.
+  const fundTerm = m.fundZ !== undefined && Number.isFinite(m.fundZ)
+    ? Math.tanh(m.fundZ)
+    : Math.tanh((m.funding ?? 0) / 0.0005);
   return clamp(
-    0.5 + 0.3 * clamp(imb, -1, 1) - 0.15 * Math.tanh(fund / 0.0005) + 0.1 * Math.tanh(oi * 5),
+    0.5 + 0.3 * clamp(imb, -1, 1) - 0.15 * fundTerm + 0.1 * Math.tanh(oi * 5),
     0,
     1,
   );
@@ -384,19 +404,22 @@ export type ForecastOptions = {
   bpd?: number;
   micro?: MicroInputs | null;
   pairs?: Pair[]; // precomputed scan (avoids double work when caller already scanned)
+  time?: TimeScale; // class-aware calendar (spec §C3)
 };
 
 export function buildForecast(candles: Candle[], opts: ForecastOptions = {}): Forecast | null {
   const bpd = opts.bpd ?? 24;
+  const ts = opts.time ?? {};
+  const trading = !!ts.tradingCalendar;
   const W = Math.round(clamp(opts.windowLen ?? 720, 60, 720));
   const closes = candles.map((c) => c.c);
-  const hDays = pickHorizonDays(closes.length, W, bpd);
+  const hDays = pickHorizonDays(closes.length, W, bpd, trading);
   if (!hDays) return null;
 
-  const pairs = opts.pairs ?? scanPairs(closes, { windowLen: W, top: 50, refineTop: 900, stride: 2, bpd });
+  const pairs = opts.pairs ?? scanPairs(closes, { windowLen: W, top: 50, refineTop: 900, stride: 2, bpd, trading });
   if (pairs.length < 3) return null;
 
-  const analogs = buildAnalogs(candles, pairs, W, bpd);
+  const analogs = buildAnalogs(candles, pairs, W, bpd, ts);
   if (analogs.length < 3) return null;
 
   const thr = 0.005 * Math.sqrt(hDays / 7); // dead-zone for FLAT, scaled with horizon
@@ -421,7 +444,7 @@ export function buildForecast(candles: Candle[], opts: ForecastOptions = {}): Fo
   const pAnalogs = wUp / (wUp + wDown || 1);
   const pTech = technicalVote(closes);
   const pMicro = microVote(opts.micro);
-  const pRegime = regimeVote(closes, bpd);
+  const pRegime = regimeVote(closes, bpd, ts.daysPerYear ?? 365);
 
   const total = clamp(
     WEIGHTS.analogs * pAnalogs +
@@ -516,6 +539,7 @@ export type BacktestCfg = {
   minConfidence?: number;
   bpd?: number;
   years?: number; // evaluate only the most recent N years (spec: "last 2 years")
+  time?: TimeScale; // class-aware calendar (spec §C3)
 };
 
 export type CalRow = { lo: number; hi: number; predicted: number; realized: number; n: number };
@@ -570,14 +594,16 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
   const t0 = Date.now();
   const res = emptyBacktest();
   const bpd = cfg.bpd ?? 24;
+  const ts = cfg.time ?? {};
+  const trading = !!ts.tradingCalendar;
   const closes = candles.map((c) => c.c);
   const W = Math.round(clamp(cfg.windowLen ?? 720, 60, 720));
-  const hDays = cfg.horizonDays || pickHorizonDays(closes.length, W, bpd);
+  const hDays = cfg.horizonDays || pickHorizonDays(closes.length, W, bpd, trading);
   if (!hDays) {
     res.note = "Not enough history for a backtest.";
     return res;
   }
-  const Hb = hDays * bpd;
+  const Hb = horizonBars(hDays, bpd, trading);
   const top = cfg.top ?? 30;
   const minConf = cfg.minConfidence ?? 0.15;
   const A = Math.max(4, cfg.anchors ?? 52);
@@ -623,9 +649,9 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
   for (const p of positions) {
     const prefix = candles.slice(0, p + 1);
     const closesP = closes.slice(0, p + 1);
-    const pairs = scanPairs(closesP, { windowLen: W, top, refineTop: 250, stride: 4, bpd });
+    const pairs = scanPairs(closesP, { windowLen: W, top, refineTop: 250, stride: 4, bpd, trading });
     if (pairs.length < 3) continue;
-    const analogs = buildAnalogs(prefix, pairs, W, bpd);
+    const analogs = buildAnalogs(prefix, pairs, W, bpd, ts);
     if (analogs.length < 3) continue;
 
     const thr = 0.005 * Math.sqrt(hDays / 7);
@@ -639,7 +665,7 @@ export function runBacktest(candles: Candle[], cfg: BacktestCfg = {}): BacktestR
     }
     const pA = wUp / (wUp + wDn || 1);
     const pT = technicalVote(closesP);
-    const pR = regimeVote(closesP, bpd);
+    const pR = regimeVote(closesP, bpd, ts.daysPerYear ?? 365);
     // micro-structure is unavailable historically → its weight is honestly re-normalised away
     const total = clamp(
       (WEIGHTS.analogs * pA + WEIGHTS.technical * pT + WEIGHTS.regime * pR) /

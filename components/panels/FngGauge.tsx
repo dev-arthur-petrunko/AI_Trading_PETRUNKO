@@ -6,10 +6,15 @@ import { useStore } from "@/lib/store";
 import { COLORS } from "@/lib/format";
 import { MoodSquad } from "@/components/panels/Agents";
 
-/** FEAR & GREED: semicircular gauge + real history readouts (Δ24h / Δ7d / 7d range / spark). */
+/** FEAR & GREED: semicircular gauge + real history readouts (Δ24h / Δ7d / 7d range / spark).
+ *  VIX mode (spec §C3/§C4): for non-crypto assets the same gauge reads `vix` (0..100 calm
+ *  mapping, already done server-side) — only the source and the labels change. */
 export function FngGauge() {
-  const { fng, t } = useStore();
-  const value = fng?.value ?? 50;
+  const { fng, vix, asset, assets, t } = useStore();
+  // non-crypto → VIX; empty universe → legacy crypto behaviour (spec §C4)
+  const vixMode = assets.length > 0 && asset !== undefined && asset.caps.hasFNG === false;
+  const data = vixMode ? vix : fng;
+  const value = data?.value ?? 50;
   const [shown, setShown] = useState(50);
 
   // smooth needle swing toward the value
@@ -31,15 +36,15 @@ export function FngGauge() {
 
   const color =
     value < 25 ? COLORS.bear : value < 45 ? "#FF7A45" : value < 55 ? COLORS.amber : value < 75 ? "#9BE85B" : COLORS.bull;
-  const label = fng?.label ?? "—";
+  const label = data?.label ?? "—";
 
   const ticks = Array.from({ length: 11 }, (_, i) => i * 10);
 
   // real history → Δ24h, Δ7d, 7d min/max and the sparkline
   const stats = useMemo(() => {
-    const h = (fng?.history ?? []).slice().sort((a, b) => a.t - b.t);
+    const h = (data?.history ?? []).slice().sort((a, b) => a.t - b.t);
     if (h.length < 2) return null;
-    const end = fng?.updatedAt ?? h[h.length - 1].t;
+    const end = data?.updatedAt ?? h[h.length - 1].t;
     const pick = (ago: number) => {
       const target = end - ago;
       let best = h[0];
@@ -56,7 +61,7 @@ export function FngGauge() {
       .map((x, i) => `${((i / Math.max(1, spark.length - 1)) * W).toFixed(1)},${(H - 3 - (x.v / 100) * (H - 6)).toFixed(1)}`)
       .join(" ");
     return { d24: value - pick(864e5), d7: value - pick(7 * 864e5), lo, hi, pts };
-  }, [fng?.history, fng?.updatedAt, value]);
+  }, [data?.history, data?.updatedAt, value]);
 
   const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(0)}`;
 
@@ -113,7 +118,9 @@ export function FngGauge() {
 
       <div className="legend mono" data-prio="3">
         <span className="bear">FEAR</span>
-        <span className="dim">{t("fng.range")} · {t("common.update")} {fng ? new Date(fng.updatedAt).toISOString().slice(5, 10) : "—"}</span>
+        <span className="dim">
+          {vixMode ? t("vix.range") : t("fng.range")} · {t("common.update")} {data ? new Date(data.updatedAt).toISOString().slice(5, 10) : "—"}
+        </span>
         <span className="bull">GREED</span>
       </div>
 
@@ -125,20 +132,23 @@ export function FngGauge() {
           </svg>
           <div className="fng-stats mono">
             <span>
-              <i className="dim">{t("fng.d24")}</i>
+              <i className="dim">{vixMode ? t("vix.d24") : t("fng.d24")}</i>
               <b style={{ color: stats.d24 >= 0 ? COLORS.bull : COLORS.bear }}>{signed(stats.d24)}</b>
             </span>
             <span>
-              <i className="dim">{t("fng.d7")}</i>
+              <i className="dim">{vixMode ? t("vix.d7") : t("fng.d7")}</i>
               <b style={{ color: stats.d7 >= 0 ? COLORS.bull : COLORS.bear }}>{signed(stats.d7)}</b>
             </span>
             <span>
-              <i className="dim">{t("fng.range7")}</i>
+              <i className="dim">{vixMode ? t("vix.range7") : t("fng.range7")}</i>
               <b>{stats.lo}–{stats.hi}</b>
             </span>
           </div>
         </div>
       )}
+
+      {/* VIX footnote (spec §C3): why Fear & Greed is replaced for tradfi assets */}
+      {vixMode && <p className="vix-note mono dim" data-prio="3">{t("vix.note")}</p>}
 
       <MoodSquad />
 
@@ -153,6 +163,8 @@ export function FngGauge() {
         .fng-stats span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); min-width: 0; }
         .fng-stats i { font-style: normal; letter-spacing: 0.06em; white-space: nowrap; }
         .fng-stats b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* VIX footnote (spec §C3) */
+        .vix-note { flex: 0 0 auto; margin: 0; font-size: calc(var(--fs-xs) * 0.86); line-height: 1.45; letter-spacing: 0.03em; }
         /* compact crowd in a narrow panel */
         .fng .mood-squad { --ag-mini: calc(var(--u) * 21); margin-top: calc(var(--u) * 5); }
         .fng .ms-head { margin-bottom: calc(var(--u) * 4); font-size: calc(var(--fs-xs) * 0.94); gap: calc(var(--u) * 5); }

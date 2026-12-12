@@ -89,10 +89,10 @@ export function snapshotOne(sym) {
   return true;
 }
 
-/** Take snapshots for all coins. */
+/** Take snapshots for target coins (spec §C5: favourites get the hourly pass). */
 export function snapshotAll() {
   let n = 0;
-  for (const sym of IDS) if (snapshotOne(sym)) n++;
+  for (const sym of snapshotTargets()) if (snapshotOne(sym)) n++;
   meta.set("ai_last_snapshot", String(Date.now()));
   return n;
 }
@@ -217,6 +217,18 @@ export function aiSeries(symbol, level = "hourly", limit = 48) {
 // ---------------------------------------------------------------- timers
 
 let timer = null;
+let favorites = null; // spec §C5: hourly snapshots accumulate for FAVOURITE assets only
+
+/** Hand over the favourites (client sends {"fav":[...]} — see /api/ai/fav in index.mjs).
+ *  Empty list → back to the core crypto whitelist (the spec says "not for all at once"). */
+export function setFavorites(list) {
+  if (Array.isArray(list)) favorites = list.length ? new Set(list) : null;
+}
+const CORE8 = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX"];
+function snapshotTargets() {
+  const set = favorites ?? new Set(CORE8);
+  return IDS.filter((id) => set.has(id));
+}
 
 /** One-off “catch-up” snapshot + rollup (called at startup and hourly). */
 export function tickOnce(days = 0) {

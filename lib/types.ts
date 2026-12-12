@@ -60,6 +60,8 @@ export type ForecastBrief = {
   text: string;
   meta: { tf: string; windowLen: number; bpd: number; bars: number; at: number } | null;
   micro: { funding?: number; oiChange?: number; oi?: number };
+  /** horizon calendar: "calendar" (crypto 7/30 d) | "trading" (tradfi 5/21 trading days) */
+  cal?: "calendar" | "trading";
 };
 
 export type BacktestBrief = {
@@ -106,9 +108,47 @@ export type FngData = {
   label: string;
   updatedAt: number;
   history: { t: number; v: number }[];
+  /** raw VIX level (tradfi mode only) — the value above is the 0..100 calm mapping */
+  raw?: number;
+  lo?: number;
+  hi?: number;
 };
 
 export type RankRow = { id: string; mcap: number; change: number };
+
+/** Asset classes (spec v3 §C1). */
+export type AssetClass = "CRYPTO" | "EQUITY" | "METAL" | "ENERGY" | "INDEX";
+
+/** Capability object (spec v3 §C4) — panels without a capability are hidden. */
+export type AssetCaps = {
+  class: AssetClass;
+  name: string;
+  quote: string;
+  hasOrderBook: boolean;
+  hasFunding: boolean;
+  hasFNG: boolean; // crypto only → otherwise the VIX gauge
+  hasVIX: boolean;
+  hasIntraday: boolean;
+  daysPerYear: number; // 365 crypto / 252 tradfi (§C3)
+  tradingCalendar: boolean; // horizons 7d/30d = 5/21 trading days
+  priceSource: string;
+  historySource: string;
+  delayed: boolean;
+  sessionCalendar: "24/7" | "futures" | "us-equity";
+  perpNote: string | null;
+  tvSymbol?: string; // official TradingView widget symbol (calc-free, embed only)
+};
+
+export type AssetSession = { kind: string; open: boolean; label: string };
+
+export type AssetMeta = {
+  id: string;
+  cls: AssetClass;
+  name: string;
+  caps: AssetCaps;
+  session: AssetSession;
+  venue: { binance: boolean; bybit: boolean };
+};
 
 export type Health = {
   source: string;

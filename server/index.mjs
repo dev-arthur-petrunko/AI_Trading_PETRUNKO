@@ -11,17 +11,20 @@ import {
   startFeeds,
   fetchDepth,
   fetchFng,
+  fetchVix,
   fetchMarketRank,
 } from "./exchange.mjs";
 import { insertCandles, readCandles, selectSeries, countAll } from "./store.mjs";
-import { ensureHistory, topUp, deepHistoryLoop } from "./history.mjs";
-import { startAccumulator, setAux, aiState, aiSeries } from "./accum.mjs";
+import { ensureHistory, topUp, deepHistoryLoop, backfillYahoo } from "./history.mjs";
+import { startAccumulator, setAux, aiState, aiSeries, setFavorites } from "./accum.mjs";
+import { assetPayload, verifyListings, getAsset, caps } from "./universe.mjs";
 import {
   analysis,
   startAnalysis,
   markDirty,
   forecastBrief,
   backtestBrief,
+  setFocusSymbol,
 } from "./analysis.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
@@ -129,9 +132,10 @@ function pushTickThrottled() {
   broadcast({ type: "tick", stats: state.stats, latency: state.latency });
 }
 
-// ---------------------------------------------------------------- auxiliary data (FNG / rank)
+// ---------------------------------------------------------------- auxiliary data (FNG / VIX / rank)
 
 let fng = null;
+let vix = null;
 let rank = null;
 
 async function refreshFng() {
@@ -141,6 +145,17 @@ async function refreshFng() {
     broadcast({ type: "fng", fng });
   } catch (e) {
     log(`fng error: ${e.message}`);
+  }
+}
+
+/** VIX fear index for tradfi assets (spec §C4 — F&G is crypto-only). */
+async function refreshVix() {
+  try {
+    vix = await fetchVix();
+    setAux({ vix: vix.value });
+    broadcast({ type: "vix", vix });
+  } catch (e) {
+    log(`vix error: ${e.message}`);
   }
 }
 
@@ -255,6 +270,7 @@ function statusPayload() {
     counts: countAll(),
     ready: analysis.ready,
     fng,
+    vix,
     rank,
     boot: bootLog.slice(-10),
   };
@@ -265,7 +281,14 @@ const httpServer = http.createServer(async (req, res) => {
   const p = u.pathname;
   try {
     if (p === "/api/status") return json(res, 200, statusPayload());
+    if (p === "/api/assets") return json(res, 200, assetPayload());
     if (p === "/api/ai/state") return json(res, 200, aiState());
+    // spec §C5: the hourly AI snapshot pass follows the favourites (empty = all coins)
+    if (p === "/api/ai/fav") {
+      const ids = (u.searchParams.get("ids") || "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
+      setFavorites(ids);
+      return json(res, 200, { fav: ids });
+    }
     if (p === "/api/ai/series") {
       const sym = (u.searchParams.get("symbol") || "BTC").toUpperCase();
       const lvlRaw = u.searchParams.get("level") || "hourly";
@@ -403,6 +426,7 @@ const httpServer = http.createServer(async (req, res) => {
 
     if (p === "/api/event-log") return json(res, 200, { events: evLog.slice(0, 80) });
     if (p === "/api/fng") return json(res, 200, { fng });
+    if (p === "/api/vix") return json(res, 200, { vix });
 
     if (p.startsWith("/api/")) return json(res, 404, { error: "not found" });
     return json(res, 404, { error: "Not found" });
@@ -439,6 +463,7 @@ wss.on("connection", (socket) => {
       const tf = ["1m", "5m", "1h", "1d"].includes(msg.tf) ? msg.tf : "1h";
       socket._subs.add(sym);
       setFocus(socket, sym);
+      setFocusSymbol(sym); // §C5: the selected asset is re-analysed every ~60 s
       socket.send(JSON.stringify({ type: "klines", symbol: sym, tf, candles: readCandles(sym, tf, 600) }));
       const d = analysis.depth[sym];
       if (d) socket.send(JSON.stringify({ type: "depth", symbol: sym, ...d }));
@@ -447,6 +472,7 @@ wss.on("connection", (socket) => {
       const bt = backtestBrief(sym);
       if (bt) socket.send(JSON.stringify({ type: "backtest", symbol: sym, backtest: bt }));
       if (fng) socket.send(JSON.stringify({ type: "fng", fng }));
+      if (vix) socket.send(JSON.stringify({ type: "vix", vix }));
       if (rank) socket.send(JSON.stringify({ type: "rank", rank }));
     } else if (msg?.type === "unsub" && msg.symbol) {
       socket._subs.delete(String(msg.symbol).toUpperCase());
@@ -459,6 +485,7 @@ wss.on("connection", (socket) => {
   socket.send(JSON.stringify({ type: "event-batch", events: batchFor(socket) }));
   socket.send(JSON.stringify({ type: "tick", stats: state.stats, latency: state.latency }));
   if (fng) socket.send(JSON.stringify({ type: "fng", fng }));
+  if (vix) socket.send(JSON.stringify({ type: "vix", vix }));
   if (rank) socket.send(JSON.stringify({ type: "rank", rank }));
 });
 
@@ -477,10 +504,17 @@ async function topUpLoop() {
   while (true) {
     for (const s of SYMBOLS) {
       try {
-        await topUp(s.id, "1m");
-        await topUp(s.id, "5m");
-        await topUp(s.id, "1h");
-        await topUp(s.id, "1d");
+        if (s.crypto) {
+          await topUp(s.id, "1m");
+          await topUp(s.id, "5m");
+          await topUp(s.id, "1h");
+          await topUp(s.id, "1d");
+        } else {
+          // tradfi: intraday perp bars from the exchanges + a daily Yahoo adjusted-close pass
+          await topUp(s.id, "1h");
+          await topUp(s.id, "1d");
+          await backfillYahoo(s, log); // no-op until 24h since the last successful pull
+        }
       } catch (e) {
         log(`topUp ${s.id}: ${e.message}`);
       }
@@ -554,17 +588,25 @@ function wireAnalysisHooks() {
 
 async function main() {
   log(`AI Trading Petrunko → http://localhost:${PORT} (port ${PORT})`);
-  log("sources: Binance REST/WS + Bybit v5 (public, no keys)");
+  log("sources: Binance spot+futures (fapi) · Bybit spot+linear · CoinGecko · Yahoo (public, no keys)");
 
   // live feeds start immediately — the price moves while history loads
   // (startFeeds already invoked at module top with hooks above)
 
   refreshFng();
+  refreshVix();
   refreshRank();
   setInterval(refreshFng, 10 * 60_000);
+  setInterval(refreshVix, 30 * 60_000);
   setInterval(refreshRank, 30 * 60_000);
   setAux({ fng: fng?.value ?? null });
   startAccumulator(log);
+
+  // live listing check against the exchanges (spec §C1: listings change weekly)
+  verifyListings(log)
+    .then((m) => log(`[universe] listing verified for ${m.size} assets`))
+    .catch((e) => log(`[universe] listing check: ${e.message}`));
+  setInterval(() => verifyListings(log).catch(() => {}), 24 * 3600_000);
 
   // the API must answer while history loads — a hung CoinGecko call used to
   // keep :8787 dark for the whole boot

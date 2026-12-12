@@ -46,7 +46,9 @@ function byMonth(series: { t: number; hit: boolean }[]): MonthRow[] {
  *  4. Calibration + confidence intervals + curves (as before).
  */
 export function BacktestView() {
-  const { symbol, swapKey, t } = useStore();
+  const { symbol, swapKey, t, asset, assets } = useStore();
+  // honesty warning for tradfi backtests (spec §C3): news/earnings gaps are not model errors
+  const tradfi = assets.length > 0 && asset !== undefined && asset.caps.class !== "CRYPTO";
   const [b, setB] = useState<Full | null>(null);
   const [table, setTable] = useState<Record<string, BacktestBrief> | null>(null);
 
@@ -111,6 +113,8 @@ export function BacktestView() {
   return (
     <div className="bt">
       <Panel title={t("bt.title", symbol)} icon="◷" delay={80} className="bt-main">
+        {/* tradfi honesty banner above the tables/charts (spec §C3) */}
+        {tradfi && <p className="bt-warn mono">{t("bt.tradfi")}</p>}
         {!b?.computed ? (
           <div className="wait mono dim">{b?.note ?? t("bt.wait")}</div>
         ) : (
@@ -270,6 +274,16 @@ export function BacktestView() {
 const btCss = `
   .bt { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .bt-main { flex: 1; }
+  /* the panel body becomes a column so the tradfi banner never pushes content out (spec §C3) */
+  .bt-main > .panel-body { display: flex; flex-direction: column; }
+  .bt-main > .panel-body > .wrap, .bt-main > .panel-body > .wait { flex: 1 1 auto; min-height: 0; height: auto; }
+  .bt-warn {
+    flex: 0 0 auto; margin: 0 0 calc(var(--u) * 10);
+    border-left: calc(var(--u) * 3) solid var(--amber);
+    background: rgba(255,176,32,0.10);
+    color: var(--amber); font-size: calc(var(--fs-xs) * 0.9);
+    letter-spacing: 0.04em; line-height: 1.5; padding: calc(var(--u) * 6) calc(var(--u) * 10);
+  }
   .wait { display: flex; align-items: center; justify-content: center; height: 100%; letter-spacing: 0.1em; }
   .wrap { display: flex; flex-direction: column; gap: calc(var(--u) * 12); height: 100%; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 10); }

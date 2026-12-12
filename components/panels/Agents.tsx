@@ -445,6 +445,25 @@ export function DashboardAgents() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  // ---- spec §B4: a cable may never exceed 0.35·D (D = sphere diameter) ----
+  const cableD = (): number => {
+    const sp = rectsRef.current["g-sphere"];
+    if (sp && sp.w > 10) return sp.w; // sphere panel width = D
+    const g = rectsRef.current["__grid"];
+    if (g && g.w > 10 && g.h > 10) return Math.min(g.w, g.h); // fallback: visible .dash-grid
+    return 300; // last-resort fallback ≈ sphere diameter
+  };
+  const agentShown = (i: number) => {
+    const p = posRef.current[i];
+    return !!p && p.x > -100 && p.y > -100; // not yet spawned → no cable
+  };
+  const cableOk = (a: number, b: number): boolean => {
+    if (a === b || !agentShown(a) || !agentShown(b)) return false;
+    const pa = posRef.current[a];
+    const pb = posRef.current[b];
+    return Math.hypot(pa.x - pb.x, pa.y - pb.y) <= 0.35 * cableD();
+  };
+
   // ---- life loop: roam → scan → transmit, talks, cables, thoughts -------
   useEffect(() => {
     if (calm) return;
@@ -523,30 +542,36 @@ export function DashboardAgents() {
 
       if (now - lastAction > 1500) {
         lastAction = now;
+        // spec §B4: only link a pair whose cable is ≤ 0.35·D — try a few times, else skip
         if (linksRef.current.length < 3 && Math.random() < 0.7) {
-          const a = Math.floor(Math.random() * total);
-          let b = Math.floor(Math.random() * total);
-          if (a === b) b = (b + 1) % total;
-          const cross = (a < c.bull) !== (b < c.bull);
-          setLinks((ls) => [...ls, { id: linkId++, a, b, kind: cross ? "cross" : "team", born: now }]);
+          for (let k = 0; k < 8; k++) {
+            const a = Math.floor(Math.random() * total);
+            const b0 = Math.floor(Math.random() * total);
+            if (a === b0) continue;
+            if (!cableOk(a, b0)) continue;
+            const cross = (a < c.bull) !== (b0 < c.bull);
+            setLinks((ls) => [...ls, { id: linkId++, a, b: b0, kind: cross ? "cross" : "team", born: now }]);
+            break;
+          }
         }
         if (Math.random() < 0.55) hop(Math.floor(Math.random() * total));
 
         if (!dialogRef.current && now - lastTalk > 4500 && Math.random() < 0.55) {
+          // spec §B4: talk partner must be within 0.35·D and already spawned — no partner → no talk
           const a = Math.floor(Math.random() * total);
           let b = -1;
-          for (let t = 0; t < 6; t++) {
+          for (let k = 0; k < 8; k++) {
             const x = Math.floor(Math.random() * total);
-            if (x !== a && nodesRef.current[x].panel !== nodesRef.current[a].panel) { b = x; break; }
+            if (x !== a && nodesRef.current[x].panel !== nodesRef.current[a].panel && cableOk(a, x)) { b = x; break; }
           }
-          if (b < 0) b = (a + 1) % total;
-          lastTalk = now;
-          opsRef.current.talks++;
-          const pa = nodesRef.current[a].panel;
-          const pb = nodesRef.current[b].panel;
-          setDialog({ a, b, born: now, lineA: rd[pa] || "…", lineB: rd[pb] || "…" });
-          const cross = (a < c.bull) !== (b < c.bull);
-          setLinks((ls) => [...ls.filter((l) => l.kind !== "talk"), { id: linkId++, a, b, kind: "talk", born: now }]);
+          if (b >= 0) {
+            lastTalk = now;
+            opsRef.current.talks++;
+            const pa = nodesRef.current[a].panel;
+            const pb = nodesRef.current[b].panel;
+            setDialog({ a, b, born: now, lineA: rd[pa] || "…", lineB: rd[pb] || "…" });
+            setLinks((ls) => [...ls.filter((l) => l.kind !== "talk"), { id: linkId++, a, b, kind: "talk", born: now }]);
+          }
         }
       }
 

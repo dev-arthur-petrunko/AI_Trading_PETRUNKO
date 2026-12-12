@@ -29,8 +29,15 @@ export function ArcCard({
   children?: React.ReactNode;
   className?: string;
 }) {
+  // spec §B7: hovering a card lights its ray in Orbit — plain CustomEvent on window, no shared store
   return (
-    <div className={`mc-sat ${id} ${className}`} id={id} style={{ ["--acc" as string]: accent } as React.CSSProperties}>
+    <div
+      className={`mc-sat ${id} ${className}`}
+      id={id}
+      style={{ ["--acc" as string]: accent } as React.CSSProperties}
+      onPointerEnter={(e) => window.dispatchEvent(new CustomEvent("pt-hover", { detail: { id, on: true, x: e.clientX, y: e.clientY } }))}
+      onPointerLeave={() => window.dispatchEvent(new CustomEvent("pt-hover", { detail: { id, on: false } }))}
+    >
       <span className="acc" aria-hidden />
       <div className="mc-body">
         <div className="mc-head">

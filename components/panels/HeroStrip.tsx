@@ -12,8 +12,17 @@ import { fmtPrice, fmtCompact, fmtPct } from "@/lib/format";
  * The split-flap throttles: ticks faster than 400 ms render WITHOUT column animation.
  */
 export function HeroStrip() {
-  const { symbol, stat, connected } = useStore();
+  const { symbol, stat, connected, asset, t } = useStore();
   const up = (stat?.chg ?? 0) >= 0;
+
+  // session status of the underlying market (spec §C4): crypto → "24/7",
+  // tradfi → OPEN / CLOSED by the session calendar (perp trades 24/7 — see title)
+  const crypto = asset === undefined || asset.caps.class === "CRYPTO";
+  const open = asset?.session.open ?? true;
+  const sessionLabel = crypto ? (asset?.session.label || "24/7") : open ? t("asset.session.open") : t("asset.session.closed");
+  const sessionColor = open ? "#19F58A" : "#FFB020";
+  // perp tag (spec §C4): PERP 24/7 · underlying market {open|closed}
+  const perpTag = t("asset.perpTag", { s: open ? "open" : "closed" });
 
   // split-flap throttling: updates faster than 400 ms don’t “spin” the columns
   const [fast, setFast] = useState(false);
@@ -37,6 +46,20 @@ export function HeroStrip() {
       <span className="sym head-font">
         {symbol}<span className="dim">/USDT</span>
       </span>
+      {/* market-session badge (spec §C4): OPEN/CLOSED for tradfi, 24/7 for crypto */}
+      <span
+        className="sess"
+        style={{ color: sessionColor, borderColor: sessionColor }}
+        title={crypto ? undefined : asset?.caps.perpNote ?? undefined}
+        data-prio="2"
+      >
+        {sessionLabel}
+      </span>
+      {!crypto && (
+        <span className="sess-tag dim" title={asset?.caps.perpNote ?? undefined} data-prio="3">
+          {perpTag}
+        </span>
+      )}
       <RollNumber
         value={stat?.price ?? 0}
         format={(v) => (v ? fmtPrice(v, symbol) : "—")}
@@ -61,6 +84,16 @@ export function HeroStrip() {
         /* a digit cell is fixed at 1em + throttles without animation (§B5) */
         .hstrip .hprice.fast .roll .strip { transition-duration: 0.01s; }
         .hstrip .chg { font-weight: 700; }
+        /* session badge (spec §C4): open → bull green, closed → amber */
+        .hstrip .sess {
+          font-size: var(--fs-xs); letter-spacing: 0.12em; font-weight: 700;
+          border: 1px solid currentColor; padding: calc(var(--u) * 2) calc(var(--u) * 7);
+          text-shadow: 0 0 10px currentColor;
+        }
+        .hstrip .sess-tag {
+          font-size: calc(var(--fs-xs) * 0.9); letter-spacing: 0.06em;
+          border-bottom: 1px dashed rgba(27,58,92,0.7); cursor: help;
+        }
         .hstrip .src { font-size: var(--fs-xs); letter-spacing: 0.1em; }
         @container (max-width: 0px) { .hstrip { justify-content: flex-start; } }
       `}</Style>

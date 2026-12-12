@@ -12,42 +12,65 @@
 
 ```
 Источники (только публичные, без ключей)
-  ├─ Binance WS: wss://stream.binance.com:9443 (хост-фолбэк data-stream.binance.vision)
-  │    потоки на каждую из 8 монет: {sym}@kline_1m, {sym}@trade, {sym}@depth20
+  ├─ Binance spot WS: wss://stream.binance.com:9443 (хост-фолбэк data-stream.binance.vision)
+  │    крипто-потоки: {sym}@kline_1m, {sym}@trade, {sym}@depth20
+  ├─ Binance USDⓈ-M futures WS: wss://fstream.binance.com/stream
+  │    tradfi-потоки (акции/металлы/энергия/ETF): {sym}@trade, {sym}@depth20@100ms
+  │    (kline_1m на fstream для акций молчит — свечи добираются REST-топапом)
   ├─ Binance REST: api.binance.com → data-api.binance.vision (фолбэк по очереди)
-  │    /api/v3/klines, /api/v3/depth, /api/v3/ticker/24hr, /api/v3/ping
-  ├─ Bybit v5 WS: wss://stream.bybit.com/v5/public/spot
-  │    kline.1.{SYMBOL}, publicTrade.{SYMBOL}, orderbook.50.{SYMBOL}; op:ping каждые 20 с
-  ├─ Bybit REST: api.bybit.com — /v5/market/kline, /tickers, /depth,
-  │    /funding/history (linear perp), /open-interest (interval=1h)
-  ├─ CoinGecko: /coins/{id}/ohlc?days=max (глубокая дневная история),
+  │    /api/v3/klines, /api/v3/depth, /api/v3/ticker/24hr, /api/v3/exchangeInfo, /api/v3/ping
+  ├─ Binance futures REST: fapi.binance.com
+  │    /fapi/v1/klines, /fapi/v1/depth, /fapi/v1/ticker/24hr, /fapi/v1/fundingRate,
+  │    /fapi/v1/exchangeInfo (underlyingType: EQUITY|COMMODITY|INDEX → живой whitelist §C1),
+  │    /futures/data/openInterestHist
+  ├─ Bybit v5 WS spot: wss://stream.bybit.com/v5/public/spot
+  │    kline.1.{S}, publicTrade.{S}, orderbook.50.{S}; op:ping каждые 20 с
+  ├─ Bybit v5 WS linear: wss://stream.bybit.com/v5/public/linear — те же топики для perp
+  ├─ Bybit REST: api.bybit.com — /v5/market/kline, /tickers (spot+linear), /orderbook,
+  │    /funding/history (linear), /open-interest (interval=1h), /instruments-info (список)
+  ├─ Yahoo Finance: v8/finance/chart/{ticker}?period1=…&interval=1d — глубокая дневная
+  │    история tradfi в adjusted close (сплиты/дивиденды уже учтены), раз в сутки
+  ├─ CoinGecko: /coins/{id}/ohlc?days=max (глубокая дневная история крипто),
   │    /coins/markets (ранг по капитализации → порядок пилюль/таблицы)
-  └─ alternative.me: /fng/?limit=60 (Fear & Greed)
+  ├─ alternative.me: /fng/?limit=60 (Fear & Greed — только крипто)
+  └─ Yahoo ^VIX: chart/%5EVIX?range=1y — индекс страха для tradfi (§C3/§C4)
 
         ↓ server/exchange.mjs — health-ping 20 с, 24h-статистика 15 с,
           реконнект WS 1500 + rand(2500) мс; после 2 сбоев Binance — смена хоста
 
 server/index.mjs (порт 8787)
-  ├─ SQLite data/market.db (WAL): candles(symbol,tf,t,…), meta, cg_daily,
+  ├─ SQLite data/market.db (WAL): candles(symbol,tf,t,…), meta, cg_daily, yahoo_daily,
   │  ai_snapshots, ai_rollup_daily, ai_rollup_monthly
-  ├─ server/history.mjs: ensureHistory на старте → deepHistoryLoop (фон, до 90k 1h-баров)
-  ├─ server/analysis.mjs: цикл 5 с → forecastBrief (TTL 60 с) / backtest (worker)
+  ├─ server/universe.mjs: белый список 31 актива (5 классов) + capabilities + календарь
+  │    сессий + проверка листинга у бирж раз в сутки
+  ├─ server/history.mjs: ensureHistory на старте (крипто → биржа+CoinGecko,
+  │    tradfi → Yahoo adjusted close) → deepHistoryLoop (фон, только крипто, до 90k 1h)
+  ├─ server/analysis.mjs: цикл 5 с → forecastBrief (TTL 60 с для выбранного актива,
+  │    15 мин round-robin для остальных, §C5) / backtest (worker)
   │      └─ server/worker.mjs × 2 (worker_threads): scanPairs+buildForecast / runBacktest
-  ├─ server/accum.mjs: часовой снапшот → rollupDaily/Monthly
+  ├─ server/accum.mjs: часовой снапшот → rollupDaily/Monthly (по избранным, §C5)
   ├─ события ленты (pushEvent): trade/whale/wall/ai/sys, буфер 150, кулдаун 400 мс
   └─ HTTP /api/* + WS /ws
 
-        ↓ WS (hello, tick ≤1 Гц, klines/depth/forecast/backtest/fng/rank/event…)
+        ↓ WS (hello, tick ≤1 Гц, klines/depth/forecast/backtest/fng/vix/rank/event…)
           + REST-фолбэки (depth 3.5–4.5 с, status 30 с, backtest/AI 60 с)
 
 Клиент: lib/store.tsx → панели components/panels/* и вкладки components/views/*
 REST-база: NEXT_PUBLIC_API или {host}:8787, WS: {host}:8787/ws
 ```
 
-- **Вселенная (8 монет):** BTC, ETH, SOL, BNB, XRP, DOGE, ADA, AVAX.
+- **Вселенная (§C1, `server/universe.mjs`):** 31 актив, 5 классов —
+  КРИПТО (BTC ETH SOL BNB XRP DOGE ADA AVAX LINK TRX SUI), АКЦИИ (NVDA TSLA AAPL MSFT
+  GOOGL META AMZN ORCL PLTR COIN MSTR TSM), МЕТАЛИ (XAU XAG XPT COPPER), ЭНЕРГИЯ
+  (WTI BRENT NATGAS), ИНДЕКСЫ/ETF (SPY QQQ). Белый список сверяется с
+  `exchangeInfo`/`instruments-info` раз в сутки (листинги меняются еженедельно).
 - **Таймфреймы:** `1m/5m/1h/1d` → Binance `1m/5m/1h/1d`, Bybit `1/5/60/D`.
 - **Приоритет источников:** `state.source = auto|binance|bybit`; в auto порядок
   `["binance","bybit"]`; активна binance, пока её REST жив или её WS поднят, иначе bybit.
+- **Крипто vs tradfi:** крипто — спот (24/7), глубокая история часовые+CoinGecko;
+  tradfi — перпетуалы USDⓈ-M/linear (торговый календарь базового рынка), глубокая
+  история — Yahoo daily в adjusted close (10–25 лет), фичи: `daysPerYear 252`,
+  горизонты в торговых днях, VIX вместо F&G, статус OPEN/CLOSED.
 
 ---
 
@@ -63,7 +86,7 @@ REST-база: NEXT_PUBLIC_API или {host}:8787, WS: {host}:8787/ws
 | **RSI(p=14)** | g = Σ приростов, l = Σ убытков за 14 изменений; rs = (g/14)/(l/14); **RSI = 100 − 100/(1+rs)**; при l = 0 → 100 |
 | **MACD** | line = EMA12 − EMA26; signal = EMA9(line); **hist = line − signal** |
 | **Bollinger(p=20, k=2)** | mid = mean(20); up/dn = mid ± 2σ; **width = 4σ/mid** |
-| **realizedVol(closes, bars, bpd)** | rᵢ = ln(cᵢ/cᵢ₋₁); **σ·√(bpd·365)·100 %** (годовая) |
+| **realizedVol(closes, bars, bpd, daysPerYear=365)** | rᵢ = ln(cᵢ/cᵢ₋₁); **σ·√(bpd·daysPerYear)·100 %** (годовая); для tradfi daysPerYear = 252 (§C3) |
 | **znorm(a)** | (a − mean)/std, при std = 0 → знаменатель 1e−12 |
 | **dtwDist** | DTW с полосой Сакоэ–Тики, см. §2.3 |
 
@@ -72,10 +95,14 @@ REST-база: NEXT_PUBLIC_API или {host}:8787, WS: {host}:8787/ws
 - История → лог-возвраты: `lr[0]=0; lr[i] = ln(closes[i]/closes[i−1])`.
 - **Запрос** — последние `W` баров lr, z-нормализованные: `q = znorm(lr[n−W..n])`.
 - **Горизонт:** кандидаты `[7, 1]` дней; `pickHorizonDays` берёт первое d, при котором
-  `n ≥ W + d·bpd + 5` (обычно **7 дней**; 1 день — при тонкой истории; иначе прогноза нет).
+  `n ≥ W + horizonBars(d) + 5` (обычно **7 дней**; 1 день — при тонкой истории; иначе прогноза нет).
+- **`horizonBars(days, bpd, trading)` (§C3):** крипто — `days·bpd` календарных баров;
+  tradfi (tradingCalendar) — **7 дней → 5 торговых дней, 30 дней → 21 торговый день**
+  (`1d → 1 бар, 7d → 5, 30d → 21` при bpd=1; на часовых tradfi-сериях — ×bpd).
 - **Окно W:** `clamp(windowLen ?? 720, 60, 720)`; фактически из БД приходит **336 часовых
-  баров (14 дней)** либо 60 дневных (`selectSeries`: 1h если ≥1500 баров, иначе deep-дневной ≥90).
-- **Защита от «подглядывания в будущее»:** `exclude = hDays·bpd + 2`; аналог не может
+  баров (14 дней)** для крипто либо 60/90 дневных (`selectSeries`: tradfi → Yahoo daily
+  90 баров; крипто → 1h если ≥1500 баров, иначе deep-дневной ≥90).
+- **Защита от «подглядывания в будущее»:** `exclude = horizonBars(hDays) + 2`; аналог не может
   заходить в окно горизонта — `lastStart = n − W − exclude`.
 
 ### 2.3 Поиск аналогов — `scanPairs(closes, opts)`
@@ -112,7 +139,8 @@ sim = 0.5 · ( (cos + 1) / 2 )  +  0.5 · exp( −1.2 · d )
 ### 2.4 Доходности аналогов — `buildAnalogs`
 
 - `fwd(closes, i, bars) = closes[i+bars]/closes[i] − 1`;
-- `r1d = fwd(1·bpd)`, `r7d = fwd(7·bpd)`, `r30d = fwd(30·bpd)`;
+- `r1d = fwd(horizonBars(1))`, `r7d = fwd(horizonBars(7))`, `r30d = fwd(horizonBars(30))`
+  (календарные для крипто, **5/21 торговых дня** для tradfi, §C3);
 - `label` = «Mar 2021» (месяц-год UTC), `sim` — схожость 0..1.
 
 ### 2.5 Веса аналогов и голос
@@ -135,23 +163,28 @@ bbVote= clamp(0.5 + tanh(pos · 6) · 0.2, 0, 1)               ← позици�
 vote  = clamp( 0.30·r + 0.30·sig + 0.25·trend + 0.15·bbVote, 0, 1 )
 ```
 
-**`regimeVote(closes, bpd)` — режим рынка:**
+**`regimeVote(closes, bpd, daysPerYear=365)` — режим рынка:**
 ```
 ef = EMA(7·bpd), es = EMA(30·bpd);  r = ln(ef / es)
 p  = 0.5 + clamp(r · 25, −0.3, +0.3)
-если realizedVol(7·bpd) > 1.3 · realizedVol(30·bpd):  p = 0.5 + (p − 0.5)·0.6   ← высокая вола → сомнение
+если realizedVol(7·bpd, daysPerYear) > 1.3 · realizedVol(30·bpd, daysPerYear):
+  p = 0.5 + (p − 0.5)·0.6   ← высокая вола → сомнение
 vote = clamp(p, 0, 1)
 ```
 
 **`microVote(m)` — микроструктура (live, контририрование funding):**
 ```
+fundTerm = m.fundZ !== undefined ? tanh(fundZ) : tanh(funding / 0.0005)
 vote = clamp( 0.5 + 0.3·clamp(imbalance, −1, 1)
-              − 0.15 · tanh( funding / 0.0005 )
+              − 0.15 · fundTerm
               + 0.1  · tanh( oiChange · 5 ), 0, 1 )
 ```
 Нет данных → 0.5. **Высокий положительный funding (толпа в лонгах) давит вниз.**
-Входы: `imbalance` — дисбаланс топ-20 стакана; `funding`/`oiChange` — Bybit perp
-(`oiChange = (OI_now − OI_24ч)/OI_24ч`, TTL 5 мин).
+Входы: `imbalance` — дисбаланс топ-20 стакана; `funding`/`oiChange` — перпы
+(Bybit linear → Binance fapi фолбэк; `oiChange = (OI_now − OI_24ч)/OI_24ч`, TTL 5 мин).
+**Tradfi (§C3):** сырые ставки классов несопоставимы (нефть −0.5%/8ч против ~0 у акций),
+поэтому для tradfi сервер шлёт `fundZ` — робаст-оценка последней ставки относительно
+медианы своей истории (`(x − median)/(1.4826·MAD)`, кламп ±3), голос использует `tanh(fundZ)`.
 
 ### 2.7 Ансамбль → вероятности (WEIGHTS)
 
@@ -238,12 +271,16 @@ equity.hold     *= 1 + actual                        ← «купить и де�
 
 ### 4.1 Дашборд (10 панелей + оверлей агентов)
 
+Выбор актива (§C1): строка категорий ★/КРИПТО/АКЦИИ/МЕТАЛЛЫ/ЭНЕРГИЯ/ИНДЕКСЫ над
+пилюлями; пилюли с цветным индикатором класса (логотипы не используются), ★-избранное
+(localStorage `pt.fav`), палитра ⌘K/Ctrl+K с поиском по тикеру/названию.
+
 | Панель | Что считает/анализирует |
 |---|---|
-| **Price / Spot** | цена из `stats` (RollNumber), 24ч %, VOL, HIGH, LOW, LIVE/SYNC из WS-состояния, строка «источник/зеркало» (вторая биржа как альт-цена) |
+| **Price / Spot** (Hero-strip) | цена из `stats` (RollNumber), 24ч %, VOL, HIGH, LOW, LIVE/SYNC из WS-состояния; **статус сессии актива** — OPEN/CLOSED (§C4) с title-подписью PERP 24/7 для tradfi |
 | **Live Candles** | свечи из SQLite через WS `klines` (600) + патч формирующейся свечи по `m1`; TF 1m/5m/1h/1d; «дыхание» линии цены 950 мс |
 | **Order Book Depth** | топ-8 bid/ask; ширина заливки = qty/maxQty по 16 уровням; **wall** = максимальный уровень (пульс + тег $); **imbalance** считает сервер: `(Σbid p·q − Σask p·q)/(Σbid+Σask)` по топ-20; MID = цена или (bestBid+bestAsk)/2 |
-| **Fear & Greed + Mood** | `alternative.me` (обновление 10 мин): стрелка `−90 + (value/100)·180`, сглаживание 0.08/кадр; цвет по зонам (<25 красный … ≥75 зелёный); **MoodSquad** — 6 агентов-«толпы»: число быков по шкале F&G (1…5), реплики с реальными числами |
+| **Fear & Greed + Mood / VIX** | крипто: `alternative.me` (10 мин): стрелка `−90 + (value/100)·180`, сглаживание 0.08/кадр; цвет по зонам (<25 красный … ≥75 зелёный); **tradfi (§C3/§C4): тот же гейдж на VIX** (Yahoo ^VIX, 1 год) — `value = 100 − перцентиль(VIX)` (0 = макс. страх), raw-уровень в подписи; **MoodSquad** — 6 агентов-«толпы»: число быков по шкале (1…5), реплики с реальными числами |
 | **AI Metrics** | 6 карточек, свои локальные индикаторы: `rsiCalc` RSI14 (Wilder), `macdHistCalc` EMA12/26−EMA9, `volCalc` = (σ/mean)·√(8760)·100 по 168 барам; P↑/уверенность — из стора; funding — из прогноза; **принимает `aps-out` от шара** → чип «◄ ИЗ ЯДРА» + вспышка карточек |
 | **Neural Sphere** | 3D-визуализация того же прогноза: 4600 точек плетения + 50 точек-аналогов; аналоги тянутся к полюсу результата (↑ север / ↓ юг, флэт 0.5 % → экватор); цвет/яркость ∝ sim; ядро: цвет направления при clearEdge, иначе amber, свечение ∝ уверенности; тултип «месяц · схожесть X% · через N дн: ±Y%»; **публикация `aps-out` каждые 8 с** |
 | **Live Feed** | события стора: trade/whale (**usd > $500 тыс.**)/wall (**> $2 млн и > 3 %** нотационала топ-20, кулдаун 20 с)/ai/sys; обычная сделка — с вероятностью 25 %; не чаще 1/400 мс |
@@ -260,9 +297,10 @@ equity.hold     *= 1 + actual                        ← «купить и де�
 ### 4.2 Рынки
 
 - **Live Candles** — как на дашборде;
-- **TradingView Advanced Chart** — официальный виджет `BINANCE:{SYM}USDT` (данные TV
-  не парсятся и не используются в расчётах);
-- **Order Book** — как на дашборде;
+- **TradingView Advanced Chart** — официальный виджет, символ из `caps.tvSymbol`
+  (`BINANCE:{SYM}USDT` для крипто, `NASDAQ:NVDA`, `OANDA:XAUUSD`, `NYMEX:CL1!` и т.п.
+  для tradfi — данные TV не парсятся и не используются в расчётах);
+- **Order Book** — как на дашборде (для tradfi — фьючерсный стакан fapi/linear);
 - **Рыночная таблица** — порядок строк = `rank` (CoinGecko `/coins/markets
   order=market_cap_desc`, обновление 30 мин); колонки из `stats` (цена/24ч/HIGH/LOW/объём/источник).
 
@@ -273,7 +311,8 @@ equity.hold     *= 1 + actual                        ← «купить и де�
   спред, схожесть топ), текст прогноза из чисел.
 - **Веса ансамбля:** 4 строки «вес + голос»: Аналоги 0.5 / Техника 0.2 /
   Микроструктура 0.2 / Режим 0.1; голос каждого в своей строке; итог = `components.total`.
-- **Ожидаемые ходы:** таблица 24ч/7д/30д × (медиана, p10, p50, p90) из `medianMove`/`implied`.
+- **Ожидаемые ходы:** таблица 24ч/7д/30д × (медиана, p10, p50, p90) из `medianMove`/`implied`;
+  для tradfi подписи горизонтов — 5/21 **торговый день** (§C3, ключи `fc.days5`/`fc.days21`).
 - **Распределение исходов:** `bins` — 16 взвешенных бинов доходности за горизонт.
 - **Риск-факторы live** (пороги из кода):
 
@@ -336,9 +375,11 @@ equity.hold     *= 1 + actual                        ← «купить и де�
 
 | Путь | Параметры | Что возвращает |
 |---|---|---|
-| `GET /api/status` | — | `{ok, source, active, alive, ws, latency, stats(8 монет), counts, ready, fng, rank, boot}` |
+| `GET /api/status` | — | `{ok, source, active, alive, ws, latency, stats(все активы), counts, ready, fng, vix, rank, boot}` |
+| `GET /api/assets` | — | вселенная §C1/C4: `[{id, cls, name, caps{class,hasOrderBook,hasFunding,hasFNG,hasVIX,daysPerYear,tradingCalendar,priceSource,historySource,delayed,sessionCalendar,perpNote,tvSymbol}, session{kind,open,label}, venue{binance,bybit}}]` |
 | `GET /api/ai/state` | — | `{hourly, daily, monthly, fullDays, nextHourAt, perSymbol, lastSnapshotAt}` |
 | `GET /api/ai/series` | `symbol`, `level=hourly\|daily\|monthly`, `limit≤1000` | `{rows[]}` — сырые строки снапшотов/сводок |
+| `GET /api/ai/fav` | `ids=BTC,NVDA,…` | часовые снапшоты только по этим активам (пусто → ядро из 8 крипто, §C5) |
 | `GET /api/source` | `s=auto\|binance\|bybit` | переключает источник (+ событие `source`, `sys`) |
 | `GET /api/candles` | `symbol`, `tf`, `limit≤3000` | свечи из SQLite |
 | `GET /api/history` | `symbol`, `q=deep\|1d\|1h` | deep = `selectSeries` (биржа + CoinGecko) |
@@ -348,16 +389,18 @@ equity.hold     *= 1 + actual                        ← «купить и де�
 | `GET /api/forecast-fan` | `symbol` | `{implied, median, bins, analogs, tail, horizonDays, …}` |
 | `GET /api/backtest` | `symbol`, `full=1` | brief (+ `series[]` при full) |
 | `GET /api/event-log` | — | `{events[:80]}` |
-| `GET /api/fng` | — | `{fng: {value, label, history[60]}}` |
+| `GET /api/fng` / `GET /api/vix` | — | `{fng: {value, label, history[60]}}` / `{vix: {value, label, raw, lo, hi, history[262]}}` |
 
 **forecastBrief (фронт):** `probUp/Down/Flat, confidence, clearEdge, edge, horizonDays,
 count, upCount, best, second, components{analogs|technical|micro|regime:{w,p}, total},
-medianMove, spread, bins, implied, analogs[:50], text, meta, micro{funding,oiChange,oi}`.
+medianMove, spread, bins, implied, analogs[:50], text, meta, cal ("calendar"|"trading"),
+micro{funding,oiChange,oi,fundZ?}`.
 
 ### 5.2 WebSocket `/ws`
 
-**Клиент → сервер:** `{type:"sub", symbol, tf}` (ответ: klines+depth+forecast+backtest+fng+rank),
-`unsub`, `ping` (→ `pong`; клиент шлёт раз в 2 с, меряет RTT).
+**Клиент → сервер:** `{type:"sub", symbol, tf}` (ответ: klines+depth+forecast+backtest+fng+vix+rank),
+`unsub`, `ping` (→ `pong`; клиент шлёт раз в 2 с, меряет RTT). `sub` дополнительно
+ставить `analysis.focus` → выбранный актив пересчитывается каждые 60 с, остальные — раз в 15 мин (§C5).
 
 **Сервер → клиент:**
 
@@ -370,8 +413,9 @@ medianMove, spread, bins, implied, analogs[:50], text, meta, micro{funding,oiCha
 | `m1` | каждая закрытая 1m-свеча | патч формирующейся свечи |
 | `depth` / `depth-lite` | луп фокуса 3.5 с / ≤1 Гц | полный стакан / только imbalance |
 | `event` | лента | trade/whale/wall/ai/sys; только focus-символ + глобальные; ≤1/400 мс |
-| `forecast` | после пересчёта (TTL 60 с) | forecastBrief |
+| `forecast` | после пересчёта (TTL 60 с выбранный / 15 мин остальные) | forecastBrief |
 | `backtest` | после расчёта | backtestBrief |
+| `vix` | 30 мин | `{vix}` — индекс страха tradfi (§C4) |
 | `health` | 20 с | `{alive, ws, latency, active}` |
 | `stats` | topUpLoop (60 с) | `{stats}` |
 | `log` | любая строка лога | `{line, seq}` (буфер 40) |
@@ -382,13 +426,14 @@ medianMove, spread, bins, implied, analogs[:50], text, meta, micro{funding,oiCha
 
 | Что | Период |
 |---|---|
-| Прогноз | TTL 60 с + мгновенно при новой 1m-свече; опрос цикла 5 с |
+| Прогноз | TTL 60 с для выбранного актива, **15 мин round-robin для остальных** (§C5) + мгновенно при новой 1m-свече; опрос цикла 5 с |
 | Микроструктура (funding/OI) | TTL 5 мин |
 | Бэктест | первичный — после 8 прогнозов; далее одна случайная монета раз в **20 мин**; 2 worker-потока |
 | 24h-статистика бирж / health-ping | 15 с / 20 с |
-| topUpLoop (дозагрузка) | 60 с, пауза 80 мс/монета |
-| Fear & Greed / Rank | 10 мин / 30 мин |
-| Часовой снапшот AI | 1 час (+ сразу при старте) |
+| topUpLoop (дозагрузка) | 60 с, пауза 80 мс/активу; tradfi — 1h+1d (биржа) + Yahoo daily (раз в сутки) |
+| Fear & Greed / VIX / Rank | 10 мин / 30 мин / 30 мин |
+| Проверка листинга у бирж (§C1) | раз в сутки |
+| Часовой снапшот AI | 1 час (+ сразу при старте); только **избранные** (★), иначе ядро из 8 крипто (§C5) |
 | Клиент: ping / depth / status / BacktestView / AI | 2 с / 4.5 с / 30 с / 60 с / 60–30 с |
 | История: quick | батч 1000, пауза 300 мс; 1h→4000, 5m→1000, 1m→600, 1d→3000; CoinGecko при 1h < 8760 |
 | История: deep | цель **90 000** часовых, +3000/заход, паузы 400 мс/монета, 5000 мс/проход |
@@ -399,6 +444,11 @@ medianMove, spread, bins, implied, analogs[:50], text, meta, micro{funding,oiCha
 
 **Три уровня:** часовой → `ai_snapshots` (≤24/сутки) → суточный → `ai_rollup_daily`
 (1/сутки) → месячный → `ai_rollup_monthly` (1/месяц). Первый тик сразу, далее каждый час.
+
+**Какие активы копятся (§C5):** только **избранные ★** (клиент шлёт `/api/ai/fav`,
+stор → localStorage `pt.fav`); без избранного — ядро из 8 крипто-монет. Вселенная
+(31 актив) целиком в снапшоты не пишется. Rollup'ы при этом пересчитываются по всем
+строкам, что уже есть в БД (история не теряется).
 
 **Часовой снапшот** (UPSERT по границе часа UTC, ключ `(symbol, ts)`; не-числа → NULL):
 `price, probUp/Down/Flat, confidence, rsi, volAnn` (годовая вола за 168 часовых баров),
@@ -417,6 +467,8 @@ volAnn, fng, imbalance, funding, oiChange, analogs[5], base{hourly,daily,monthly
 hitRate, baseline}` → выход `AiVerdict {verdict: UP|DOWN|FLAT, confidence 0..100,
 summary, tags[]} | null`. **Сейчас заглушка возвращает `null`** — панель показывает
 «AI-КОД НЕ ПОДКЛЮЧЁН». Место под код и готовый промт: `docs/AI_DATA.md`.
+`rsi`/`volAnn` в вход собираются на клиенте из загруженных свечей (`rsiCalc`/`realizedVol`) —
+раньше были захардкожены в `null`.
 
 ---
 
@@ -435,5 +487,14 @@ summary, tags[]} | null`. **Сейчас заглушка возвращает `
    против 900.
 7. `WEIGHTS` ансамбля не «подгоняются» — фиксированы 50/20/20/10; единственная честная
    нормировка — в бэктесте (выкинутая микроструктура).
-8. Горизонт по умолчанию 7 дней; при тонкой истории (< W + 7·bpd + 5) — 1 день;
+8. Горизонт по умолчанию 7 дней; при тонкой истории (< W + horizonBars(7) + 5) — 1 день;
    прогноза при ещё меньшей истории нет.
+9. **Tradfi-серия — дневная** (`tf: "1d"`, `bpd: 1`, окно 90 баров): бэктест за 2 года
+   даёт ≈52 якоря по 5 торговых дней (как у крипто) — Hb = 5 баров.
+10. **Календарь сессий** (`server/universe.mjs → sessionStatus`): US-акции 09:30–16:00
+    Нью-Йорка по правилам NYSE/NASDAQ (включая Good Friday по алгоритму пасхи, MLK,
+    Presidents' Day, Memorial/Labor Day, Thanksgiving, Christmas) — приближение без
+    праздничного календаря API; нефть/металлы — будни с паузой на выходные; крипто 24/7.
+    Перпетуал торгуется 24/7 — рядом всегда подпись «базовый рынок может быть закрыт».
+11. Фоновый `deepHistoryLoop` (90k часовых) крутится только для крипто — tradfi-история
+    берётся из Yahoo daily целиком на старте (раз в сутки обновляется в topUpLoop).

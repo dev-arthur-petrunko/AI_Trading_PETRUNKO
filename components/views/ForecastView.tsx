@@ -10,8 +10,17 @@ import { COLORS, fmtPct, fmtNum } from "@/lib/format";
 /** FORECASTS (reworked, task 4): ensemble + AI + horizons + distribution
  *  + risk factors + backtest metrics + fan. More info in its own place. */
 export function ForecastView() {
-  const { forecast, symbol, backtest, depth, stats, fng, t } = useStore();
+  const { forecast, symbol, backtest, depth, stats, fng, t, asset } = useStore();
   const f = forecast;
+
+  // tradfi horizons are counted in trading days (spec §C3): 7d → 5 trading days, 30d → 21
+  const tradeCal = f?.cal === "trading" || (f?.cal === undefined && asset?.caps.tradingCalendar === true);
+  const horLabel = (k: "d1" | "d7" | "d30") =>
+    k === "d1"
+      ? t("fc.h24")
+      : tradeCal
+        ? k === "d7" ? t("fc.days5") : t("fc.days21")
+        : t(k === "d7" ? "fc.d7" : "fc.d30");
 
   const comp = f?.components;
   const rows = comp
@@ -114,7 +123,7 @@ export function ForecastView() {
                   if (!q) return null;
                   return (
                     <tr key={k}>
-                      <td className="cy">{t(k === "d1" ? "fc.h24" : k === "d7" ? "fc.d7" : "fc.d30")}</td>
+                      <td className="cy">{horLabel(k)}</td>
                       <td className={m >= 0 ? "bull" : "bear"}>{fmtPct(m, 1)}</td>
                       <td className="dim">{fmtPct(q.p10, 1)}</td>
                       <td>{fmtPct(q.p50, 1)}</td>
@@ -127,6 +136,8 @@ export function ForecastView() {
           ) : (
             <div className="dim">{t("bt.noData")}</div>
           )}
+          {/* trading-calendar footnote (spec §C3) */}
+          {tradeCal && <div className="cal-note dim">· {t("fc.tradeDays")}</div>}
           <div className="note dim">
             {backtest?.computed
               ? t("fc.btNote", {
@@ -187,6 +198,8 @@ export function ForecastView() {
         .hz th { color: var(--dim); text-align: left; font-weight: 400; letter-spacing: 0.08em; padding: calc(var(--u) * 4) 0; border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.82); }
         .hz td { padding: calc(var(--u) * 5) 0; border-bottom: 1px solid rgba(27,58,92,0.35); }
         .note { margin-top: auto; font-size: calc(var(--fs-xs) * 0.84); line-height: 1.5; padding-top: calc(var(--u) * 6); }
+        /* trading-calendar footnote (spec §C3) */
+        .cal-note { font-size: calc(var(--fs-xs) * 0.84); letter-spacing: 0.06em; padding-top: calc(var(--u) * 6); }
         .risk { display: flex; flex-direction: column; gap: calc(var(--u) * 7); font-size: var(--fs-xs); }
         .risk .rr { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: calc(var(--u) * 6); align-items: center; border-bottom: 1px dashed rgba(27,58,92,0.55); padding-bottom: calc(var(--u) * 5); }
         .risk .rn { color: var(--dim); letter-spacing: 0.06em; }

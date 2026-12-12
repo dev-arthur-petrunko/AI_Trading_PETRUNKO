@@ -4,6 +4,7 @@ import { Worker } from "node:worker_threads";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SYMBOLS, IDS, fetchMicro } from "./exchange.mjs";
+import { getAsset, caps } from "./universe.mjs";
 import { buildSummaryText } from "../lib/analyze.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -26,11 +27,22 @@ export const analysis = {
 };
 
 const FORECAST_TTL = 60_000;
+// spec §C5: the selected asset every ~60 s, the rest of the universe round-robin
+// every 15 minutes (so 31 symbols do not hog the 2 workers)
+const FORECAST_IDLE_TTL = 15 * 60_000;
 const MICRO_TTL = 300_000;
 const BACKTEST_REFRESH = 20 * 60_000;
 const BACKTEST_RETRY = 60_000;
 const BACKTEST_MAX_TRIES = 3;
 const WORKERS = 2;
+
+/** Class-aware time settings for the analytic core (spec §C3). */
+export function timeScaleOf(sym) {
+  const a = getAsset(sym);
+  if (!a) return {};
+  const c = caps(a);
+  return { daysPerYear: c.daysPerYear, tradingCalendar: c.tradingCalendar };
+}
 
 // ---------------------------------------------------------------- worker pool
 
@@ -125,6 +137,7 @@ export function forecastBrief(sym) {
     timelineTop: (analysis.timelines[sym] || []).length,
     text: analysis.summaryText[sym] || "",
     meta: analysis.meta[sym] || null,
+    cal: analysis.meta[sym]?.cal || "calendar", // "trading" horizons for tradfi (§C3)
     micro: analysis.micro[sym] || {},
   };
 }
@@ -189,7 +202,7 @@ export function requestForecast(sym, hooks = {}) {
   if (inflight.has(`f:${sym}`)) return;
   inflight.add(`f:${sym}`);
   microFor(sym)
-    .then((micro) => dispatch({ job: "forecast", sym, micro }))
+    .then((micro) => dispatch({ job: "forecast", sym, micro, time: timeScaleOf(sym) }))
     .then((res) => {
       analysis.forecasts[sym] = res.forecast;
       analysis.timelines[sym] = res.timeline;
@@ -209,7 +222,7 @@ export function requestBacktest(sym, hooks = {}) {
   if (inflight.has(`b:${sym}`)) return;
   inflight.add(`b:${sym}`);
   lastBacktestAt[sym] = Date.now();
-  dispatch({ job: "backtest", sym })
+  dispatch({ job: "backtest", sym, time: timeScaleOf(sym) })
     .then((res) => {
       analysis.backtests[sym] = res.backtest;
       noteBacktestTry(sym, !!res.backtest?.computed, res.backtest?.note);
@@ -248,6 +261,13 @@ export function markDirty(sym) {
   else for (const id of IDS) analysis.dirty.add(id);
 }
 
+/** Selected asset on the dashboard (§C5): it is re-analysed every ~60 s,
+ *  the rest of the universe round-robins every 15 minutes. */
+export function setFocusSymbol(sym) {
+  if (sym && IDS.includes(sym)) analysis.focus = sym;
+}
+analysis.focus = "BTC";
+
 /** Runs until killed; calls hooks after meaningful events so the server can broadcast. */
 export async function startAnalysis(hooks = {}) {
   const log = hooks.log || console.log;
@@ -259,13 +279,24 @@ export async function startAnalysis(hooks = {}) {
     try {
       const now = Date.now();
 
-      // forecasts: on demand (dirty) or at least once a minute per symbol
+      // forecasts: per cadence (§C5). The selected asset — every ~60 s (dirty or TTL);
+      // everyone else — a strict round-robin: at most ONE stale symbol per 5 s tick,
+      // each refreshed at least every 15 min. A dirty flag from a fresh 1m candle must
+      // NOT force an out-of-turn recompute for the idle universe (it would defeat C5).
       for (const sym of IDS) {
         const last = analysis.forecasts[sym]?.computedAt || analysis.lastForecast[sym] || 0;
-        if (analysis.dirty.has(sym) || now - last > FORECAST_TTL) {
+        const never = analysis.forecasts[sym] === undefined; // boot batch — backtests wait for it
+        const focus = sym === analysis.focus;
+        if (never || (focus && (analysis.dirty.has(sym) || now - last > FORECAST_TTL))) {
           requestForecast(sym, { onForecast: hooks.onForecast });
         }
       }
+      const stale = IDS.filter((s) => {
+        if (s === analysis.focus) return false;
+        const last = analysis.forecasts[s]?.computedAt || analysis.lastForecast[s] || 0;
+        return now - last > FORECAST_IDLE_TTL && !inflight.has(`f:${s}`);
+      });
+      if (stale.length) requestForecast(stale[0], { onForecast: hooks.onForecast });
 
       // when the first forecast batch is complete → queue the backtests.
       // `null` means "computed, not enough data"; undefined means "never ran".

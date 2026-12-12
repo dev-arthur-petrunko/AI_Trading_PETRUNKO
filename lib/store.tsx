@@ -14,10 +14,16 @@ import type {
   ForecastBrief,
   BacktestBrief,
   Health,
+  AssetMeta,
+  AssetClass,
 } from "./types";
 import type { Candle } from "./types";
 
 export type Sub = "dash" | "markets" | "forecast" | "history" | "analogs" | "backtest" | "ai" | "about";
+
+/** Asset categories (spec v3 §C1) + favourites star. */
+export type Category = "STAR" | AssetClass;
+export const CATEGORIES: Category[] = ["STAR", "CRYPTO", "EQUITY", "METAL", "ENERGY", "INDEX"];
 
 export type Store = {
   symbol: string;
@@ -26,6 +32,18 @@ export type Store = {
   setTf: (t: string) => void;
   sub: Sub;
   setSub: (s: Sub) => void;
+
+  // multi-asset universe (spec §C1–C4)
+  assets: AssetMeta[]; // full universe with capabilities + session
+  asset: AssetMeta | undefined; // the selected one
+  category: Category;
+  setCategory: (c: Category) => void;
+  fav: string[]; // favourites (localStorage)
+  toggleFav: (id: string) => void;
+  searchOpen: boolean;
+  setSearchOpen: (v: boolean) => void;
+  /** Symbol list for the pills/ticker of the current category (searchable). */
+  pills: string[];
 
   source: string;
   setSource: (s: "auto" | "binance" | "bybit") => void;
@@ -43,6 +61,8 @@ export type Store = {
   forecast: ForecastBrief | null;
   backtest: BacktestBrief | null;
   fng: FngData | null;
+  /** VIX fear index (tradfi assets — F&G is crypto-only, spec §C4) */
+  vix: FngData | null;
   rank: RankRow[];
   swapKey: number; // increments on symbol change → triggers glitch
 
@@ -69,6 +89,81 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tf, setTf] = useState("1h");
   const [sub, setSub] = useState<Sub>("dash");
 
+  // ---- multi-asset universe (spec §C1/C4): filled from /api/assets, fallback = crypto ----
+  const [assets, setAssets] = useState<AssetMeta[]>([]);
+  const [category, setCategoryRaw] = useState<Category>("CRYPTO"); // localStorage is read in an effect (SSR-safe)
+  const [fav, setFav] = useState<string[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem("pt.cat");
+      if (v && (CATEGORIES as string[]).includes(v)) setCategoryRaw(v as Category);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("pt.fav");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) setFav(arr.filter((x) => typeof x === "string"));
+      }
+    } catch {}
+  }, []);
+
+  const toggleFav = useCallback((id: string) => {
+    setFav((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem("pt.fav", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  // spec §C5: the hourly AI snapshot pass follows the favourites (empty = core 8)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      apiGet("/api/ai/fav", { ids: fav.join(",") }).catch(() => {});
+    }, 500);
+    return () => clearTimeout(t);
+  }, [fav]);
+
+  const setCategory = useCallback((c: Category) => {
+    setCategoryRaw(c);
+    try {
+      window.localStorage.setItem("pt.cat", c);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    let dead = false;
+    apiGet<AssetMeta[]>("/api/assets")
+      .then((r) => {
+        if (!dead && Array.isArray(r) && r.length) setAssets(r);
+      })
+      .catch(() => {});
+    return () => {
+      dead = true;
+    };
+  }, []);
+
+  const asset = useMemo(() => assets.find((a) => a.id === symbol), [assets, symbol]);
+
+  // pills of the active category; assets ∅ → legacy crypto list (SSR-safe)
+  const pills = useMemo(() => {
+    if (!assets.length) return SYMBOLS;
+    if (category === "STAR") {
+      const byId = new Map(assets.map((a) => [a.id, a]));
+      const inFav = fav.filter((f) => byId.has(f));
+      // empty ★ → show everything; the active symbol is always visible in the row
+      const base = inFav.length ? inFav : assets.map((a) => a.id);
+      return byId.has(symbol) && !base.includes(symbol) ? [symbol, ...base] : base;
+    }
+    return assets.filter((a) => a.cls === category).map((a) => a.id);
+  }, [assets, category, fav, symbol]);
+
   const [source, setSourceRaw] = useState("auto");
   const [health, setHealth] = useState<Health>({
     source: "auto",
@@ -88,6 +183,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [forecast, setForecast] = useState<ForecastBrief | null>(null);
   const [backtest, setBacktest] = useState<BacktestBrief | null>(null);
   const [fng, setFng] = useState<FngData | null>(null);
+  const [vix, setVix] = useState<FngData | null>(null);
   const [rank, setRank] = useState<RankRow[]>([]);
   const [swapKey, setSwapKey] = useState(0);
 
@@ -225,6 +321,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         case "fng":
           if (data.fng) setFng(data.fng);
           break;
+        case "vix":
+          if (data.vix) setVix(data.vix);
+          break;
         case "rank":
           if (data.rank) setRank(data.rank);
           break;
@@ -359,6 +458,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (s.stats) setStats(s.stats);
           setHealth((h) => ({ ...h, source: s.source, active: s.active, alive: s.alive, ws: s.ws, latency: s.latency }));
           if (s.fng) setFng(s.fng);
+          if (s.vix) setVix(s.vix);
           if (s.rank) setRank(s.rank);
         })
         .catch(() => {});
@@ -372,6 +472,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSymbolRaw(s);
     setSwapKey((k) => k + 1);
   }, []);
+
+  // palette / cross-category pick: move the category tab to the asset's class (§C1)
+  // instead of reverting the selection — the star tab keeps the active symbol visible.
+  useEffect(() => {
+    if (!assets.length || category === "STAR") return;
+    const a = assets.find((x) => x.id === symbol);
+    if (a && a.cls !== category) setCategoryRaw(a.cls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, assets]);
 
   const setSource = useCallback((s: "auto" | "binance" | "bybit") => {
     setSourceRaw(s);
@@ -398,6 +507,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setTf,
       sub,
       setSub,
+      assets,
+      asset,
+      category,
+      setCategory,
+      fav,
+      toggleFav,
+      searchOpen,
+      setSearchOpen,
+      pills,
       source: health.source,
       setSource,
       health,
@@ -412,6 +530,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       forecast,
       backtest,
       fng,
+      vix,
       rank,
       swapKey,
       eco,
@@ -424,8 +543,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       t,
     }),
     [
-      symbol, setSymbol, tf, setTf, sub, setSub, health, setSource, connected, rtt, stats, candles,
-      m1, depth, events, forecast, backtest, fng, rank, swapKey, eco, reduced, intro, lang, setLang, t,
+      symbol, setSymbol, tf, setTf, sub, setSub, assets, asset, category, setCategory, fav, toggleFav,
+      searchOpen, pills, health, setSource, connected, rtt, stats, candles,
+      m1, depth, events, forecast, backtest, fng, vix, rank, swapKey, eco, reduced, intro, lang, setLang, t,
     ],
   );
 

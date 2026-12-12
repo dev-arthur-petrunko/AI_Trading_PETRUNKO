@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Style } from "./Style";
-import { useStore, SYMBOLS } from "@/lib/store";
+import { useStore, CATEGORIES } from "@/lib/store";
 import { LANGS, type TKey } from "@/lib/i18n";
 import { utcClock, fmtPrice, fmtCompact, fmtPct, COLORS } from "@/lib/format";
 import type { Sub } from "@/lib/store";
+
+/** Class indicator square of an asset (spec §C1: ticker + a small colour chip, no logos). */
+export const CLASS_DOT: Record<string, string> = {
+  CRYPTO: "#2DD4FF",
+  EQUITY: "#8A7BFF",
+  METAL: "#FFB020",
+  ENERGY: "#FF7A45",
+  INDEX: "#7FE3FF",
+};
 
 const NAV: { id: Sub; key: TKey }[] = [
   { id: "dash", key: "nav.dash" },
@@ -19,10 +28,24 @@ const NAV: { id: Sub; key: TKey }[] = [
 ];
 
 export function TopBar() {
-  const { sub, setSub, source, setSource, health, connected, latencyMs, rank, t, lang, setLang, symbol, stat, forecast } = useStore();
+  const { sub, setSub, source, setSource, health, connected, latencyMs, t, lang, setLang, symbol, setSymbol, stat, forecast, searchOpen, setSearchOpen } = useStore();
   const [clock, setClock] = useState<string | null>(null);
   // sticky TopBar + compact line once the title scrolls away (spec v3 §A)
   const [compact, setCompact] = useState(false);
+
+  // Global ⌘K / Ctrl+K search palette (spec §C1) — TopBar is mounted on every view
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setSearchOpen]);
 
   useEffect(() => {
     setClock(utcClock());
@@ -36,12 +59,9 @@ export function TopBar() {
     };
   }, []);
 
-  const pills = rank.length
-    ? rank.map((r) => r.id)
-    : SYMBOLS;
-
   return (
-    <header className="topbar">
+    <>
+      <header className="topbar">
       <div className="brand" onClick={() => setSub("dash")}>
         <span className="logo">⟁</span>
         <span className="brand-name head-font">PETRUNKO<span className="cy">.AI</span></span>
@@ -169,7 +189,12 @@ export function TopBar() {
           .right { flex-wrap: wrap; }
         }
       `}</Style>
-    </header>
+      </header>
+
+      {/* ⌘K search palette (spec §C1): global keydown lives in TopBar — always mounted.
+          Rendered OUTSIDE the header: .topbar has backdrop-filter → would trap position:fixed. */}
+      {searchOpen && <SearchPalette onPick={setSymbol} />}
+    </>
   );
 }
 
@@ -222,33 +247,96 @@ export function TitleBlock() {
 }
 
 export function CoinPills() {
-  const { symbol, setSymbol, rank, stats, swapKey, t } = useStore();
-  const pills = rank.length ? rank.map((r) => r.id) : SYMBOLS;
+  const {
+    symbol, setSymbol, stats, swapKey, t, pills: storePills, assets, rank,
+    category, setCategory, fav, toggleFav,
+  } = useStore();
+
+  // pills come from the store (category-aware, spec §C1); inside CRYPTO keep rank order first
+  const pills = useMemo(() => {
+    if (category !== "CRYPTO" || !rank.length) return storePills;
+    const pos = new Map(rank.map((r, i) => [r.id, i]));
+    return [...storePills].sort((a, b) => {
+      const ra = pos.get(a) ?? Infinity;
+      const rb = pos.get(b) ?? Infinity;
+      if (ra !== rb) return ra - rb;
+      return storePills.indexOf(a) - storePills.indexOf(b);
+    });
+  }, [category, rank, storePills]);
+
   const ref = useRef<HTMLDivElement>(null);
+  const dotOf = (id: string) => CLASS_DOT[assets.find((a) => a.id === id)?.cls ?? "CRYPTO"] ?? CLASS_DOT.CRYPTO;
 
   return (
     <div className="pills-wrap" key={swapKey}>
+      {/* category tabs (spec §C1) — one thin scrollable row above the pills */}
+      <div className="cats">
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            className={`cat-tab ${category === c ? "on" : ""}`}
+            onClick={() => setCategory(c)}
+            aria-pressed={category === c}
+          >
+            {t(`cat.${c === "STAR" ? "star" : c}` as TKey)}
+          </button>
+        ))}
+      </div>
+
       <div className="pills" ref={ref}>
         {pills.map((s, i) => {
           const chg = stats[s]?.chg;
+          const active = symbol === s;
           return (
-            <button
-              key={s}
-              className={`pill ${symbol === s ? "on" : ""}`}
-              onClick={() => setSymbol(s)}
-              title={t("ui.rank", { n: i + 1 })}
-            >
-              <span className="sym">{s}</span>
-              {chg !== undefined && (
-                <span className={`chg mono ${chg >= 0 ? "bull" : "bear"}`}>{fmtPct(chg / 100, 1)}</span>
+            <Fragment key={s}>
+              <button
+                className={`pill ${active ? "on" : ""}`}
+                onClick={() => setSymbol(s)}
+                title={t("ui.rank", { n: i + 1 })}
+              >
+                <span className="cls-dot" style={{ background: dotOf(s), boxShadow: `0 0 6px ${dotOf(s)}` }} aria-hidden />
+                <span className="sym">{s}</span>
+                {chg !== undefined && (
+                  <span className={`chg mono ${chg >= 0 ? "bull" : "bear"}`}>{fmtPct(chg / 100, 1)}</span>
+                )}
+              </button>
+              {/* ★ right of the ACTIVE pill toggles favourites (spec §C1) — one small button only */}
+              {active && (
+                <button
+                  className={`fav-btn ${fav.includes(s) ? "on" : ""}`}
+                  onClick={() => toggleFav(s)}
+                  title={t("fav.title")}
+                  aria-pressed={fav.includes(s)}
+                >
+                  ★
+                </button>
               )}
-            </button>
+            </Fragment>
           );
         })}
       </div>
+
       <Style>{`
-        .pills-wrap { display: flex; justify-content: center; padding: calc(var(--u) * 4) 0; }
-        .pills { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; justify-content: center; }
+        .pills-wrap { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) 0; }
+        /* category tabs (spec §C1): thin nav-style buttons, one row, scroll on mobile */
+        .cats {
+          display: flex; gap: calc(var(--u) * 4); max-width: 100%;
+          overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+        }
+        .cats::-webkit-scrollbar { display: none; }
+        .cat-tab {
+          background: transparent; border: 1px solid transparent; color: var(--dim);
+          font-family: "Rajdhani", sans-serif; font-weight: 600;
+          font-size: var(--fs-s); letter-spacing: 0.12em; text-transform: uppercase;
+          padding: calc(var(--u) * 4) calc(var(--u) * 10); cursor: pointer;
+          transition: all 0.16s ease; white-space: nowrap; flex: 0 0 auto;
+        }
+        .cat-tab:hover { color: var(--ink); border-color: rgba(45,212,255,0.35); }
+        .cat-tab.on {
+          color: #03130b; background: var(--cyan); border-color: var(--cyan);
+          box-shadow: 0 0 14px rgba(45,212,255,0.45); font-weight: 700;
+        }
+        .pills { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; justify-content: center; align-items: center; }
         .pill {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 7);
           border: 1px solid var(--stroke); background: rgba(10,20,35,0.7); color: var(--dim);
@@ -263,14 +351,146 @@ export function CoinPills() {
         }
         .pill .chg { font-size: calc(var(--fs-xs) * 0.92); }
         .pill.on .chg { color: #03130b !important; }
+        /* 6×6 class indicator (spec §C1) — no logos, colour chip only */
+        .pill .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; box-shadow: 0 0 6px currentColor; }
+        .pill.on .cls-dot { outline: 1px solid rgba(3,19,11,0.55); }
+        /* ★ toggle of the active pill (spec §C1) */
+        .fav-btn {
+          border: 1px solid var(--stroke); background: rgba(10,20,35,0.7); color: var(--dim);
+          font-size: var(--fs-xs); line-height: 1; padding: calc(var(--u) * 5) calc(var(--u) * 8);
+          cursor: pointer; transition: all 0.18s ease;
+        }
+        .fav-btn:hover { color: var(--amber); border-color: var(--amber); }
+        .fav-btn.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 10px rgba(255,176,32,0.4); }
+      `}</Style>
+    </div>
+  );
+}
+
+/** ⌘K search palette (spec §C1): filter by ticker OR name (nvd → NVDA), ↑↓/Enter/Esc. */
+function SearchPalette({ onPick }: { onPick: (id: string) => void }) {
+  const { assets, setSearchOpen, t } = useStore();
+  const [q, setQ] = useState("");
+  const [idx, setIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // substring match over ticker and name — "nvd" finds NVDA (NVIDIA)
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return assets;
+    return assets.filter(
+      (a) => a.id.toLowerCase().includes(needle) || a.name.toLowerCase().includes(needle),
+    );
+  }, [assets, q]);
+
+  const pick = (id: string) => {
+    onPick(id);
+    setSearchOpen(false);
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setIdx((i) => Math.min(i + 1, Math.max(0, list.length - 1)));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setIdx((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (list[idx]) pick(list[idx].id);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setSearchOpen(false);
+    }
+  };
+
+  return (
+    <div className="srch-ov" onClick={() => setSearchOpen(false)}>
+      <div className="srch" onClick={(e) => e.stopPropagation()}>
+        <input
+          ref={inputRef}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setIdx(0);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={t("search.placeholder")}
+          aria-label={t("search.placeholder")}
+        />
+        <div className="srch-list">
+          {list.length === 0 && <div className="srch-empty">{t("search.empty")}</div>}
+          {list.map((a, i) => (
+            <button
+              key={a.id}
+              className={`srch-item ${i === idx ? "on" : ""}`}
+              onMouseEnter={() => setIdx(i)}
+              onClick={() => pick(a.id)}
+            >
+              <span
+                className="cls-dot"
+                style={{ background: CLASS_DOT[a.cls] ?? CLASS_DOT.CRYPTO, boxShadow: `0 0 6px ${CLASS_DOT[a.cls] ?? CLASS_DOT.CRYPTO}` }}
+                aria-hidden
+              />
+              <span className="srch-id">{a.id}</span>
+              <span className="srch-name">{a.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="srch-hint">{t("search.hint")}</div>
+      </div>
+      <Style>{`
+        /* ⌘K palette (spec §C1): fixed overlay over everything */
+        .srch-ov {
+          position: fixed; inset: 0; z-index: 100;
+          background: rgba(3,8,15,0.78); backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
+          display: flex; align-items: flex-start; justify-content: center;
+          padding: calc(var(--u) * 90) calc(var(--u) * 12) calc(var(--u) * 12);
+        }
+        .srch {
+          width: min(560px, 92vw); background: rgba(8,16,28,0.97);
+          border: 1px solid var(--cyan); box-shadow: 0 0 30px rgba(45,212,255,0.25);
+          display: flex; flex-direction: column; overflow: hidden;
+        }
+        .srch input {
+          background: transparent; border: 0; outline: none; color: var(--ink);
+          font-family: "JetBrains Mono", monospace; font-size: var(--fs-m);
+          padding: calc(var(--u) * 12) calc(var(--u) * 14);
+          border-bottom: 1px solid var(--stroke); letter-spacing: 0.06em;
+        }
+        .srch input::placeholder { color: var(--dim); }
+        .srch-list { max-height: calc(var(--u) * 300); overflow-y: auto; }
+        .srch-item {
+          display: flex; align-items: center; gap: calc(var(--u) * 8);
+          width: 100%; text-align: left; background: transparent; border: 0;
+          border-bottom: 1px solid rgba(27,58,92,0.35);
+          padding: calc(var(--u) * 7) calc(var(--u) * 14); cursor: pointer;
+          color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-s);
+        }
+        .srch-item .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; }
+        .srch-item .srch-id { color: var(--ink); font-weight: 700; letter-spacing: 0.08em; }
+        .srch-item .srch-name { color: var(--dim); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .srch-item.on { background: rgba(45,212,255,0.12); }
+        .srch-item.on .srch-id { color: var(--cyan); }
+        .srch-empty { padding: calc(var(--u) * 14); color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-s); text-align: center; }
+        .srch-hint {
+          padding: calc(var(--u) * 6) calc(var(--u) * 14); color: var(--dim);
+          font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.95);
+          letter-spacing: 0.06em; border-top: 1px solid var(--stroke);
+        }
       `}</Style>
     </div>
   );
 }
 
 export function Ticker() {
-  const { stats, setSymbol, symbol, rank } = useStore();
-  const pills = rank.length ? rank.map((r) => r.id) : SYMBOLS;
+  // bottom strip iterates the category pills (spec §C1), not the rank list
+  const { stats, setSymbol, symbol, pills } = useStore();
   const row = pills.map((id) => ({ id, ...stats[id] }));
 
   const strip = (

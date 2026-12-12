@@ -54,6 +54,8 @@ export function OrbitLayer() {
   const [geo, setGeo] = useState<Geo | null>(null);
   const [mode, setMode] = useState("xl");
   const [pkts, setPkts] = useState<Pkt[]>([]);
+  // spec §B7: which card's ray is lit by hover
+  const [lit, setLit] = useState<string | null>(null);
   const seq = useRef(0);
   const geoRef = useRef<Geo | null>(null);
   geoRef.current = geo;
@@ -224,6 +226,16 @@ export function OrbitLayer() {
     };
   }, [calm, mode]);
 
+  // ---- spec §B7: card hover → light its ray (pt-hover CustomEvent from ArcCard) ----
+  useEffect(() => {
+    const onHover = (e: Event) => {
+      const d = (e as CustomEvent).detail as { id?: string; on?: boolean };
+      setLit(d?.on && d.id ? d.id : null);
+    };
+    window.addEventListener("pt-hover", onHover);
+    return () => window.removeEventListener("pt-hover", onHover);
+  }, []);
+
   const active = mode === "xl" || mode === "l";
   const rays = geo ? geo.rays : [];
   const orbits = geo ? [1.15 * geo.D * 0.5, 1.3 * geo.D * 0.5, 1.5 * geo.D * 0.5] : [];
@@ -247,8 +259,8 @@ export function OrbitLayer() {
           ))}
           {rays.map((r) => (
             <g key={r.id}>
-              <line className="ray" x1={r.ax} y1={r.ay} x2={r.bx} y2={r.by} stroke={r.color} strokeWidth="1.2" opacity="0.75" />
-              <circle className="ray-dot" cx={r.bx} cy={r.by} r="3" fill={r.color} />
+              <line className="ray" x1={r.ax} y1={r.ay} x2={r.bx} y2={r.by} stroke={r.color} strokeWidth="1.2" opacity="0.75" data-lit={lit === r.id ? "1" : undefined} />
+              <circle className="ray-dot" cx={r.bx} cy={r.by} r="3" fill={r.color} data-lit={lit === r.id ? "1" : undefined} />
             </g>
           ))}
           {pkts.map((p) => (
@@ -271,6 +283,9 @@ export function OrbitLayer() {
         .orbit-svg .arc-spin { transform-box: fill-box; transform-origin: center; animation: arcSpin 90s linear infinite; }
         .orbit-svg .ray { stroke-dasharray: 6 10; animation: rayRun 2.6s linear infinite; }
         .orbit-svg .ray-dot { animation: dotBlink 2.4s ease-in-out infinite; }
+        /* spec §B7: the hovered card's ray lights up solid and glows */
+        .orbit-svg .ray[data-lit="1"] { opacity: 1 !important; stroke-width: 2.4; filter: drop-shadow(0 0 6px currentColor); stroke-dasharray: none; animation: none; }
+        .orbit-svg .ray-dot[data-lit="1"] { filter: drop-shadow(0 0 8px currentColor); opacity: 1; }
         .ray-pkt { animation: pktFly 0.95s cubic-bezier(0.4,0,0.6,1) both; }
         @keyframes rayRun { to { stroke-dashoffset: -32; } }
         @keyframes arcSpin { to { transform: rotate(360deg); } }

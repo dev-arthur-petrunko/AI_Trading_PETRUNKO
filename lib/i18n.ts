@@ -301,6 +301,32 @@ type Dict = {
   "rk.fearBottom": string;
   "rk.greedCaution": string;
   "rk.neutral": string;
+  // --- multi-asset (spec v3 §C) ---
+  "cat.star": string;
+  "cat.CRYPTO": string;
+  "cat.EQUITY": string;
+  "cat.METAL": string;
+  "cat.ENERGY": string;
+  "cat.INDEX": string;
+  "asset.session.open": string;
+  "asset.session.closed": string;
+  "asset.perpTag": string;
+  "asset.noData": string;
+  "search.placeholder": string;
+  "search.empty": string;
+  "search.hint": string;
+  "fav.title": string;
+  "disclaimer.tradfi": string;
+  "vix.title": string;
+  "vix.range": string;
+  "vix.d24": string;
+  "vix.d7": string;
+  "vix.range7": string;
+  "vix.note": string;
+  "fc.days21": string;
+  "fc.days5": string;
+  "fc.tradeDays": string;
+  "bt.tradfi": string;
 };
 
 type Vars = Record<string, string | number>;
@@ -474,6 +500,21 @@ const en: Dict = {
   "rk.bidWall": "bid wall", "rk.askPressure": "seller pressure", "rk.balanced": "balanced",
   "rk.momentum": "daily momentum", "rk.fearBottom": "fear — possible bottom",
   "rk.greedCaution": "greed — caution", "rk.neutral": "neutral",
+
+  "cat.star": "★ FAVOURITES", "cat.CRYPTO": "CRYPTO", "cat.EQUITY": "STOCKS",
+  "cat.METAL": "METALS", "cat.ENERGY": "ENERGY", "cat.INDEX": "INDEX / ETF",
+  "asset.session.open": "OPEN", "asset.session.closed": "CLOSED",
+  "asset.perpTag": "PERP 24/7 · underlying market {s}",
+  "asset.noData": "No market data for this asset yet — the first candles are downloading.",
+  "search.placeholder": "search asset… (nvd → NVDA)", "search.empty": "nothing found",
+  "search.hint": "↑↓ move · Enter select · Esc close",
+  "fav.title": "Add to favourites",
+  "disclaimer.tradfi": "The contract price differs from the underlying asset; outside the underlying market's hours the price is formed by the exchange itself.",
+  "vix.title": "VIX · FEAR INDEX + MOOD", "vix.range": "fear ↔ greed",
+  "vix.d24": "Δ24h", "vix.d7": "Δ7d", "vix.range7": "30d min–max",
+  "vix.note": "VIX (CBOE volatility index) instead of Fear & Greed — the crypto index does not cover stocks.",
+  "fc.days21": "21 trading days", "fc.days5": "5 trading days", "fc.tradeDays": "trading days",
+  "bt.tradfi": "Warning: stock outcomes are often driven by earnings and news that the chart shape cannot see. Gap days (weekends/holidays) are not model errors.",
 };
 
 const uk: Dict = {
@@ -643,6 +684,21 @@ const uk: Dict = {
   "rk.bidWall": "стінка байєрів", "rk.askPressure": "тиск селлерів", "rk.balanced": "рівновага",
   "rk.momentum": "імпульс доби", "rk.fearBottom": "страх — можливе дно",
   "rk.greedCaution": "жадність — обережно", "rk.neutral": "нейтрально",
+
+  "cat.star": "★ ОБРАНІ", "cat.CRYPTO": "КРИПТО", "cat.EQUITY": "АКЦІЇ",
+  "cat.METAL": "МЕТАЛИ", "cat.ENERGY": "ЕНЕРГІЯ", "cat.INDEX": "ІНДЕКСИ / ETF",
+  "asset.session.open": "ВІДКРИТО", "asset.session.closed": "ЗАКРИТО",
+  "asset.perpTag": "PERP 24/7 · базовий ринок {s}",
+  "asset.noData": "Немає ринкових даних по цьому активу — завантажуються перші свічки.",
+  "search.placeholder": "пошук активу… (nvd → NVDA)", "search.empty": "нічого не знайдено",
+  "search.hint": "↑↓ переміщення · Enter обрати · Esc закрити",
+  "fav.title": "Додати в обране",
+  "disclaimer.tradfi": "Ціна контракту відрізняється від ціни базового активу; у нерабочий час базового ринку ціну формує сама біржа.",
+  "vix.title": "VIX · ІНДЕКС СТРАХУ", "vix.range": "страх ↔ жадність",
+  "vix.d24": "Δ24г", "vix.d7": "Δ7д", "vix.range7": "мін–макс 30д",
+  "vix.note": "VIX (індекс волатильності CBOE) замість Fear & Greed — крипто-індекс не покриває акції.",
+  "fc.days21": "21 торговий день", "fc.days5": "5 торгових днів", "fc.tradeDays": "торгових днів",
+  "bt.tradfi": "Увага: результат акцій часто визначають звіти та новини, які форма графіка не бачить. Розриви днів (вихідні/свята) — не помилка моделі.",
 };
 
 const DICT: Record<Lang, Dict> = { uk, en };
