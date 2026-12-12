@@ -351,23 +351,57 @@ let timers = [];
 let reconnects = [];
 let stopped = false;
 
-/** Feed-level errors used to disappear into `catch {}` — send them to the server log. */
+/** Feed-level errors used to disappear into `catch {}` — send them to the server log.
+ *  Rate-limited per prefix: a dead network must not spam 100k identical lines
+ *  (the long-run log died with 124k `AggregateError` rows). */
+const reportSeen = new Map();
 function report(msg) {
+  const now = Date.now();
+  const key = msg.slice(0, 48);
+  if (now - (reportSeen.get(key) || 0) < 5000) return; // one line per 5 s per prefix
+  if (reportSeen.size > 300) {
+    for (const [k, t] of reportSeen) if (now - t > 300000) reportSeen.delete(k); // drop stale
+    if (reportSeen.size > 1000) reportSeen.clear(); // hard cap — the logger must not leak either
+  }
+  reportSeen.set(key, now);
   if (cb.onError) cb.onError(msg);
   else console.warn(`[exchange] ${msg}`);
 }
 
-function later(fn, ms) {
+/** ONE pending reconnect timer per feed (`key`) — failures never stack timers,
+ *  and the slot is shared, so a new schedule supersedes the old one. */
+function schedule(key, fn, ms) {
+  if (feedTimer[key]) {
+    clearTimeout(feedTimer[key]);
+    feedTimer[key] = null;
+  }
   const t = setTimeout(() => {
     reconnects = reconnects.filter((x) => x !== t);
-    fn();
+    feedTimer[key] = null;
+    if (!stopped) fn();
   }, ms);
+  feedTimer[key] = t;
   reconnects.push(t);
   return t;
 }
 
+/** Exponential backoff with jitter, capped at 60 s — never a tight reconnect loop. */
+function backoff(fails, base = 1500) {
+  return Math.min(60_000, base * Math.min(2 ** Math.min(Math.max(fails, 1), 5), 32)) + Math.random() * 1000;
+}
+
+let bncWs = null;
+let bncFutWs = null;
+let bbWs = null;
+let bbLinWs = null;
+const feedTimer = {}; // feedKey -> single pending reconnect timer
+let bncFutFail = 0;
+let bbSpotFail = 0;
+let bbLinFail = 0;
+
 function makeWs(url, onOpen, onMsg, onFail) {
   const ws = new WebSocket(url);
+  let failed = false;
   ws.on("open", () => onOpen(ws));
   ws.on("message", (d) => {
     try {
@@ -377,21 +411,43 @@ function makeWs(url, onOpen, onMsg, onFail) {
     }
   });
   ws.on("error", (e) => report(`ws error: ${e?.message || e}`));
-  ws.on("close", () => onFail());
+  // fail exactly once per socket: a socket we closed ourselves (stopFeeds / a
+  // replacement) must never start another reconnect chain — that cascade grew
+  // to 69k reconnects in 24 min and OOM'd the server.
+  ws.on("close", () => {
+    if (failed) return;
+    failed = true;
+    onFail(ws);
+  });
+  ws._dead = () => {
+    if (failed) return;
+    failed = true; // closed on purpose → close handler won't schedule
+    try {
+      clearInterval(ws._ping); // keep-alive must die with the socket (leak otherwise)
+      ws.removeAllListeners("open");
+      ws.removeAllListeners("message");
+      ws.removeAllListeners("error");
+      ws.removeAllListeners("close");
+      ws.terminate();
+    } catch {}
+  };
   return ws;
 }
 
-let bncWs = null;
-let bncFutWs = null;
-let bbWs = null;
-let bbLinWs = null;
+/** Close + drop a socket so a replacement can't double up with it. */
+function retire(ws) {
+  if (!ws) return;
+  try {
+    ws._dead?.();
+  } catch {}
+}
 
 const spotAssets = () => SYMBOLS.filter((s) => s.crypto);
 const futAssets = () => SYMBOLS.filter((s) => !s.crypto);
 
-function connectBinance() {
+function connectBinanceSpot() {
   if (stopped) return;
-  // --- spot socket (crypto): kline + trade + depth20 (as before) ---
+  retire(bncWs);
   const streams = [];
   for (const s of spotAssets()) {
     const l = s.binance.toLowerCase();
@@ -416,11 +472,14 @@ function connectBinance() {
       cb.onWs && cb.onWs("binance", false);
       bncFail++;
       if (bncFail >= 2) { bncHost = bncHost === 0 ? 1 : 0; bncFail = 0; }
-      later(connectBinance, 1500 + Math.random() * 2500);
+      schedule("bin-spot", connectBinanceSpot, backoff(bncFail));
     },
   );
+}
 
-  // --- USDⓈ-M futures socket (stocks / metals / energy / ETF) ---
+function connectBinanceFut() {
+  if (stopped) return;
+  retire(bncFutWs);
   const fstreams = [];
   for (const s of futAssets()) {
     if (!s.binance) continue; // Bybit-only listings (PEP/MA/…) stream from the linear socket
@@ -429,23 +488,32 @@ function connectBinance() {
     // trade + depth20 drive the live price and the book.
     fstreams.push(`${l}@trade`, `${l}@depth20@100ms`);
   }
-  if (fstreams.length) {
-    bncFutWs = makeWs(
-      `wss://fstream.binance.com/stream?streams=${fstreams.join("/")}`,
-      (ws) => {
-        state.wsUp.binance = true;
-        state.alive.binance = true;
-        void ws;
-      },
-      (_ws, msg) => {
-        state.lastMsg.binance = Date.now();
-        handleBinance(msg, "futures");
-      },
-      () => {
-        later(connectBinance, 3000 + Math.random() * 3000);
-      },
-    );
-  }
+  if (!fstreams.length) return;
+  bncFutWs = makeWs(
+    `wss://fstream.binance.com/stream?streams=${fstreams.join("/")}`,
+    (ws) => {
+      state.wsUp.binance = true;
+      state.alive.binance = true;
+      bncFutFail = 0;
+      void ws;
+    },
+    (_ws, msg) => {
+      state.lastMsg.binance = Date.now();
+      handleBinance(msg, "futures");
+    },
+    () => {
+      // futures failure must NOT touch the spot socket (the old code re-ran
+      // connectBinance here and duplicated the spot feed into a hot loop)
+      bncFutFail++;
+      schedule("bin-fut", connectBinanceFut, backoff(bncFutFail, 3000));
+    },
+  );
+}
+
+/** Boot both Binance feeds (independent reconnect loops after this). */
+function connectBinance() {
+  connectBinanceSpot();
+  connectBinanceFut();
 }
 
 function handleBinance(msg, kind) {
@@ -503,52 +571,65 @@ function applyFapiBook(s, data, event) {
   cb.onDepth?.(s.id, bids, asks, Date.now(), "binance");
 }
 
-function connectBybit() {
+function connectBybitSpot() {
   if (stopped) return;
-  // --- spot socket (crypto) ---
+  retire(bbWs);
   const args = spotAssets().flatMap((s) => [`kline.1.${s.bybit}`, `publicTrade.${s.bybit}`, `orderbook.50.${s.bybit}`]);
-  let ping = null;
+  if (!args.length) return;
   bbWs = makeWs(
     "wss://stream.bybit.com/v5/public/spot",
     (ws) => {
       state.wsUp.bybit = true;
       state.alive.bybit = true;
       ws.send(JSON.stringify({ op: "subscribe", args }));
-      ping = setInterval(() => { try { ws.send(JSON.stringify({ op: "ping" })); } catch {} }, 20000);
+      ws._ping = setInterval(() => { try { ws.send(JSON.stringify({ op: "ping" })); } catch {} }, 20000);
+      bbSpotFail = 0;
       cb.onWs && cb.onWs("bybit", true);
     },
     (_ws, msg) => {
       state.lastMsg.bybit = Date.now();
       if (msg?.topic) handleBybit(msg, "spot");
     },
-    () => {
-      clearInterval(ping);
+    (ws) => {
+      clearInterval(ws._ping);
       state.wsUp.bybit = false;
       cb.onWs && cb.onWs("bybit", false);
-      later(connectBybit, 1500 + Math.random() * 2500);
+      bbSpotFail++;
+      schedule("bb-spot", connectBybitSpot, backoff(bbSpotFail));
     },
   );
+}
 
-  // --- linear socket (tradfi perps) ---
+function connectBybitLinear() {
+  if (stopped) return;
+  retire(bbLinWs);
+  // linear socket (tradfi perps) — independent of the spot loop above
   const largs = futAssets().filter((s) => s.bybit).flatMap((s) => [`kline.1.${s.bybit}`, `publicTrade.${s.bybit}`, `orderbook.50.${s.bybit}`]);
   if (!largs.length) return;
-  let lping = null;
   bbLinWs = makeWs(
     "wss://stream.bybit.com/v5/public/linear",
     (ws) => {
       state.alive.bybit = true;
       ws.send(JSON.stringify({ op: "subscribe", args: largs }));
-      lping = setInterval(() => { try { ws.send(JSON.stringify({ op: "ping" })); } catch {} }, 20000);
+      ws._ping = setInterval(() => { try { ws.send(JSON.stringify({ op: "ping" })); } catch {} }, 20000);
+      bbLinFail = 0;
     },
     (_ws, msg) => {
       state.lastMsg.bybit = Date.now();
       if (msg?.topic) handleBybit(msg, "linear");
     },
-    () => {
-      clearInterval(lping);
-      later(connectBybit, 3000 + Math.random() * 3000);
+    (ws) => {
+      clearInterval(ws._ping);
+      bbLinFail++;
+      schedule("bb-lin", connectBybitLinear, backoff(bbLinFail, 3000));
     },
   );
+}
+
+/** Boot both Bybit feeds (independent reconnect loops after this). */
+function connectBybit() {
+  connectBybitSpot();
+  connectBybitLinear();
 }
 
 function handleBybit(msg, category) {
@@ -629,10 +710,14 @@ export function stopFeeds() {
   timers = [];
   reconnects.forEach(clearTimeout);
   reconnects = [];
-  try { bncWs?.close(); } catch {}
-  try { bncFutWs?.close(); } catch {}
-  try { bbWs?.close(); } catch {}
-  try { bbLinWs?.close(); } catch {}
+  for (const k of Object.keys(feedTimer)) {
+    clearTimeout(feedTimer[k]);
+    feedTimer[k] = null;
+  }
+  retire(bncWs);
+  retire(bncFutWs);
+  retire(bbWs);
+  retire(bbLinWs);
 }
 
 // ---------------------------------------------------------------- auxiliary free APIs
