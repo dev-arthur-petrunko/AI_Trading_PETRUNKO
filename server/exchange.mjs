@@ -106,8 +106,9 @@ async function fapiKlines(pair, interval, start, end, limit = 1000) {
   return mapKlines(arr);
 }
 
-async function bbKlines(pair, interval, start, end, limit = 1000) {
-  let url = `${BB_REST}/v5/market/kline?category=spot&symbol=${pair}&interval=${interval}&limit=${limit}`;
+async function bbKlines(pair, interval, start, end, limit = 1000, category = "spot") {
+  // tradfi (NVDA/PEP/…) is listed as a LINEAR perp, crypto as spot
+  let url = `${BB_REST}/v5/market/kline?category=${category}&symbol=${pair}&interval=${interval}&limit=${limit}`;
   if (start) url += `&startTime=${start}`;
   if (end) url += `&endTime=${end}`;
   const t0 = Date.now();
@@ -131,8 +132,9 @@ export async function klines(id, tf, start, end) {
     try {
       if (src === "bybit") {
         if (!hasBb) continue;
-        return { src, rows: await bbKlines(s.bybit, TF[tf].bb, start, end) };
+        return { src, rows: await bbKlines(s.bybit, TF[tf].bb, start, end, 1000, s.crypto ? "spot" : "linear") };
       }
+      if (!s.binance) continue; // Bybit-only listing (PEP/MA/…)
       // binance: crypto → spot, tradfi → USDⓈ-M futures
       const rows = s.crypto
         ? await bncKlines(s.binance, TF[tf].bnc, start, end)
@@ -174,7 +176,7 @@ export async function fetchStatsAll() {
   jobs.push(
     (async () => {
       const rows = await Promise.all(
-        SYMBOLS.filter((s) => !s.crypto).map((s) =>
+        SYMBOLS.filter((s) => !s.crypto && s.binance).map((s) =>
           jget(`${FAPI_REST}/fapi/v1/ticker/24hr?symbol=${s.binance}`)
             .then((t) => ({ s, t }))
             .catch(() => null),
@@ -240,6 +242,7 @@ export async function fetchDepth(id) {
     return { bids, asks, imbalance: bv + av ? (bv - av) / (bv + av) : 0 };
   };
   try {
+    if (!s.binance) throw new Error("binance-unavailable");
     const url = s.crypto
       ? `${BNC_REST[0]}/api/v3/depth?symbol=${s.binance}&limit=20`
       : `${FAPI_REST}/fapi/v1/depth?symbol=${s.binance}&limit=20`;
@@ -264,6 +267,7 @@ export async function fetchMicro(id) {
   const s = getAssetRow(id);
   const out = {};
   const fromBinance = async () => {
+    if (!s.binance) return; // Bybit-only listing (PEP/MA/…) — no fapi symbol
     try {
       const j = await jget(`${FAPI_REST}/fapi/v1/fundingRate?symbol=${s.binance}&limit=100`);
       if (Array.isArray(j) && j[0]) {
@@ -419,33 +423,36 @@ function connectBinance() {
   // --- USDⓈ-M futures socket (stocks / metals / energy / ETF) ---
   const fstreams = [];
   for (const s of futAssets()) {
+    if (!s.binance) continue; // Bybit-only listings (PEP/MA/…) stream from the linear socket
     const l = s.binance.toLowerCase();
     // kline_1m on fstream is quiet for equities → candles are topped up over REST;
     // trade + depth20 drive the live price and the book.
     fstreams.push(`${l}@trade`, `${l}@depth20@100ms`);
   }
-  bncFutWs = makeWs(
-    `wss://fstream.binance.com/stream?streams=${fstreams.join("/")}`,
-    (ws) => {
-      state.wsUp.binance = true;
-      state.alive.binance = true;
-      void ws;
-    },
-    (_ws, msg) => {
-      state.lastMsg.binance = Date.now();
-      handleBinance(msg, "futures");
-    },
-    () => {
-      later(connectBinance, 3000 + Math.random() * 3000);
-    },
-  );
+  if (fstreams.length) {
+    bncFutWs = makeWs(
+      `wss://fstream.binance.com/stream?streams=${fstreams.join("/")}`,
+      (ws) => {
+        state.wsUp.binance = true;
+        state.alive.binance = true;
+        void ws;
+      },
+      (_ws, msg) => {
+        state.lastMsg.binance = Date.now();
+        handleBinance(msg, "futures");
+      },
+      () => {
+        later(connectBinance, 3000 + Math.random() * 3000);
+      },
+    );
+  }
 }
 
 function handleBinance(msg, kind) {
   const { stream, data } = msg || {};
   if (!stream || !data) return;
   const [pair, event] = stream.split("@");
-  const s = SYMBOLS.find((x) => x.binance.toLowerCase() === pair);
+  const s = SYMBOLS.find((x) => x.binance && x.binance.toLowerCase() === pair);
   if (!s) return;
   const id = s.id;
   if (event === "trade") {

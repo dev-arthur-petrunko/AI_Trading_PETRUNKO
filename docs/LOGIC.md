@@ -41,7 +41,7 @@
 server/index.mjs (порт 8787)
   ├─ SQLite data/market.db (WAL): candles(symbol,tf,t,…), meta, cg_daily, yahoo_daily,
   │  ai_snapshots, ai_rollup_daily, ai_rollup_monthly
-  ├─ server/universe.mjs: белый список 31 актива (5 классов) + capabilities + календарь
+  ├─ server/universe.mjs: белый список 68 активов (5 классов) + capabilities + календарь
   │    сессий + проверка листинга у бирж раз в сутки
   ├─ server/history.mjs: ensureHistory на старте (крипто → биржа+CoinGecko,
   │    tradfi → Yahoo adjusted close) → deepHistoryLoop (фон, только крипто, до 90k 1h)
@@ -59,11 +59,12 @@ server/index.mjs (порт 8787)
 REST-база: NEXT_PUBLIC_API или {host}:8787, WS: {host}:8787/ws
 ```
 
-- **Вселенная (§C1, `server/universe.mjs`):** 31 актив, 5 классов —
-  КРИПТО (BTC ETH SOL BNB XRP DOGE ADA AVAX LINK TRX SUI), АКЦИИ (NVDA TSLA AAPL MSFT
-  GOOGL META AMZN ORCL PLTR COIN MSTR TSM), МЕТАЛИ (XAU XAG XPT COPPER), ЭНЕРГИЯ
-  (WTI BRENT NATGAS), ИНДЕКСЫ/ETF (SPY QQQ). Белый список сверяется с
-  `exchangeInfo`/`instruments-info` раз в сутки (листинги меняются еженедельно).
+- **Вселенная (§C1, `server/universe.mjs`):** 68 активов, 5 классов —
+  КРИПТО (11: BTC…SUI), АКЦИИ (48: NVDA…CSCO, вкл. популярные позиции KO/V/AMD/…),
+  МЕТАЛИ (XAU XAG XPT COPPER), ЭНЕРГИЯ (WTI BRENT NATGAS), ИНДЕКСЫ/ETF (SPY QQQ).
+  Часть акций листится только на Bybit (`binance: null`) — фолбэки учтены.
+  Белый список сверяется с `exchangeInfo`/`instruments-info` раз в сутки (листинги
+  меняются еженедельно).
 - **Таймфреймы:** `1m/5m/1h/1d` → Binance `1m/5m/1h/1d`, Bybit `1/5/60/D`.
 - **Приоритет источников:** `state.source = auto|binance|bybit`; в auto порядок
   `["binance","bybit"]`; активна binance, пока её REST жив или её WS поднят, иначе bybit.
@@ -447,7 +448,7 @@ micro{funding,oiChange,oi,fundZ?}`.
 
 **Какие активы копятся (§C5):** только **избранные ★** (клиент шлёт `/api/ai/fav`,
 stор → localStorage `pt.fav`); без избранного — ядро из 8 крипто-монет. Вселенная
-(31 актив) целиком в снапшоты не пишется. Rollup'ы при этом пересчитываются по всем
+(68 актив) целиком в снапшоты не пишется. Rollup'ы при этом пересчитываются по всем
 строкам, что уже есть в БД (история не теряется).
 
 **Часовой снапшот** (UPSERT по границе часа UTC, ключ `(symbol, ts)`; не-числа → NULL):

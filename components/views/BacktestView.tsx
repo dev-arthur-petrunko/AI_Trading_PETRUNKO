@@ -42,11 +42,11 @@ function byMonth(series: { t: number; hit: boolean }[]): MonthRow[] {
  * BACKTEST (task 5 — more informative):
  *  1. KPI with an explanation of what each number means;
  *  2. MONTHLY accuracy — where the model worked and where it didn’t;
- *  3. COMPARISON ACROSS ALL 8 COINS — hit/base/edge table;
+ *  3. COMPARISON across the current category — hit/base/edge table;
  *  4. Calibration + confidence intervals + curves (as before).
  */
 export function BacktestView() {
-  const { symbol, swapKey, t, asset, assets } = useStore();
+  const { symbol, swapKey, t, asset, assets, pills } = useStore();
   // honesty warning for tradfi backtests (spec §C3): news/earnings gaps are not model errors
   const tradfi = assets.length > 0 && asset !== undefined && asset.caps.class !== "CRYPTO";
   const [b, setB] = useState<Full | null>(null);
@@ -66,22 +66,12 @@ export function BacktestView() {
     };
   }, [symbol, swapKey]);
 
-  // comparison across all coins (brief, no heavy series)
+  // comparison across the category (spec §C1) — one batch request, not N parallel
   useEffect(() => {
     let dead = false;
-    const coins = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX"];
-    Promise.all(
-      coins.map((c) =>
-        apiGet<BacktestBrief>("/api/backtest", { symbol: c })
-          .then((r) => [c, r] as const)
-          .catch(() => null),
-      ),
-    ).then((rows) => {
-      if (dead) return;
-      const map: Record<string, BacktestBrief> = {};
-      for (const r of rows) if (r && r[1]?.computed) map[r[0]] = r[1];
-      setTable(map);
-    });
+    apiGet<{ all: Record<string, BacktestBrief> }>("/api/backtest", { all: 1 })
+      .then((r) => !dead && setTable(r.all || {}))
+      .catch(() => {});
     return () => {
       dead = true;
     };
@@ -96,7 +86,10 @@ export function BacktestView() {
 
   const rows = useMemo(() => {
     if (!table) return [];
+    // spec §C1: compare the CURRENT category (crypto → 11 rows, stocks → 48…)
+    const inCat = new Set(pills);
     return Object.entries(table)
+      .filter(([id]) => inCat.has(id))
       .map(([id, v]) => ({
         id,
         hit: v.hitRateAll,
@@ -108,7 +101,7 @@ export function BacktestView() {
         hitT: v.hitRateTaken,
       }))
       .sort((a, z) => z.edge - a.edge);
-  }, [table]);
+  }, [table, pills]);
 
   return (
     <div className="bt">
@@ -307,7 +300,7 @@ const btCss = `
   .mlab { font-size: calc(var(--fs-xs) * 0.78); color: var(--dim); }
   .mval { font-size: calc(var(--fs-xs) * 0.85); font-weight: 700; }
 
-  .ctable { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); }
+  .ctable { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); max-height: calc(var(--u) * 620); overflow-y: auto; }
   .ctr { display: grid; grid-template-columns: 1.1fr repeat(6, 1fr); gap: calc(var(--u) * 6); padding: calc(var(--u) * 5) calc(var(--u) * 8); background: rgba(10,20,35,0.55); border-left: calc(var(--u) * 2) solid transparent; }
   .ctr.head { background: transparent; color: var(--dim); letter-spacing: 0.1em; font-size: calc(var(--fs-xs) * 0.8); border-bottom: 1px solid var(--stroke); }
   .ctr.me { border-left-color: var(--cyan); background: rgba(45,212,255,0.1); }

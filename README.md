@@ -61,8 +61,12 @@ Backend (Node, ws, node:sqlite)  ── «мозг» в worker_threads (не б�
    └── alternative.me (Fear & Greed — только крипто)
 ```
 
-* **Вселенная (§C1):** 31 актив в 5 классах — КРИПТО (BTC…SUI), АКЦИИ (NVDA…TSM),
-  МЕТАЛИ (XAU XAG XPT COPPER), ЭНЕРГИЯ (WTI BRENT NATGAS), ИНДЕКСЫ/ETF (SPY QQQ).
+* **Вселенная (§C1):** 68 активов в 5 классах — КРИПТО (BTC ETH SOL BNB XRP DOGE ADA AVAX
+  LINK TRX SUI), АКЦИИ 48 шт (NVDA TSLA AAPL MSFT GOOGL META AMZN ORCL PLTR COIN MSTR TSM
+  KO PEP V MA AMD INTC AVGO QCOM MU TXN NFLX DIS CRM UBER GME AMC JPM GS BAC AXP XOM CVX
+  PFE MRK GILD UNH PG COST WMT HD MCD NKE BA GE T CSCO), МЕТАЛИ (XAU XAG XPT COPPER),
+  ЭНЕРГИЯ (WTI BRENT NATGAS), ИНДЕКСЫ/ETF (SPY QQQ) — самые популярные позиции для
+  трейдинга (Coca-Cola, NVDA, золото, серебро и др.).
   Белый список сверяется с `GET /fapi/v1/exchangeInfo` (`underlyingType`:
   EQUITY/COMMODITY/INDEX) и Bybit `instruments-info` раз в сутки (листинги меняются
   еженедельно); UI — категории, ★-избранное, палитра ⌘K/Ctrl+K.
@@ -177,7 +181,7 @@ WebGL-сфера на GPU, автопереподключение WS с backoff,
 | `GET /api/forecast?symbol=BTC` | прогноз + краткие аналоги + `cal` (calendar/trading) |
 | `GET /api/analogs?symbol=BTC` / `&at=<ts>` | топ-аналоги / сегменты для наложения (~8 КБ) |
 | `GET /api/forecast-fan?symbol=BTC` | квантили, бины, хвост цены для веера |
-| `GET /api/backtest?symbol=BTC&full=1` | бэктест + калибровка + серия |
+| `GET /api/backtest?symbol=BTC&full=1` | бэктест + калибровка + серия; `&all=1` → все готовые brief'ы разом (таблица сравнения категории) |
 | `GET /api/depth` · `/api/source?s=binance\|bybit\|auto` · `/api/event-log` · `/api/fng` · `/api/vix` | стакан / источник / лента / F&G / VIX |
 | `GET /api/ai/fav?ids=BTC,NVDA` | часовые AI-снапшоты только по избранным (§C5) |
 | `WS /ws` | `sub/unsub/ping` → `hello, klines, m1, depth, depth-lite, tick, health, event, forecast, backtest, fng, vix, rank` |

@@ -417,6 +417,15 @@ const httpServer = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/backtest") {
+      // batch: every computed brief in one response (comparison table, spec §C1)
+      if (u.searchParams.get("all") === "1") {
+        const out = {};
+        for (const id of IDS) {
+          const brief = backtestBrief(id);
+          if (brief?.computed) out[id] = brief;
+        }
+        return json(res, 200, { all: out });
+      }
       const sym = (u.searchParams.get("symbol") || "BTC").toUpperCase();
       const brief = backtestBrief(sym);
       if (u.searchParams.get("full") !== "1") return json(res, 200, brief);
