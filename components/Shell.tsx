@@ -3,7 +3,7 @@
 import { StoreProvider, useStore } from "@/lib/store";
 import { applyLayoutMode } from "@/lib/layout.config";
 import { useEffect } from "react";
-import { TopBar, TitleBlock, CoinPills, Ticker, Disclaimer, EfoToggle } from "@/components/Chrome";
+import { TopBar, Ticker, Disclaimer, EfoToggle } from "@/components/Chrome";
 import { IntroOverlay, LiveFeed } from "@/components/FeedPanels";
 import { Panel } from "@/components/Panel";
 import { Style } from "@/components/Style";
@@ -136,8 +136,7 @@ function HeroOrbit() {
   const fngTitle = useFngPanelTitle();
   return (
     <section className="hero" id="sec-hero">
-      <TitleBlock />
-      <CoinPills />
+      {/* title + pair selector moved into the TopBar (spec §A) — body keeps its height for panels */}
       <HeroStrip />
       <div className="dash-grid orbit-grid">
         <OrbitLayer />

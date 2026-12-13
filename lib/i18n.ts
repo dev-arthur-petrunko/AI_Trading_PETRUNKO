@@ -43,6 +43,8 @@ type Dict = {
   "ui.down": string;
   "ui.rank": string;
   "ui.ecoTitle": string;
+  "ui.liveHint": string;
+  "ui.pairSelect": string;
   "sc.eventsAria": string;
   // --- panels ---
   "p.candles": string;
@@ -346,6 +348,8 @@ const en: Dict = {
   "ui.alive": "● available", "ui.down": "● unavailable",
   "ui.rank": "#{n} by market cap",
   "ui.ecoTitle": "Simplified animation (also enabled automatically with prefers-reduced-motion)",
+  "ui.liveHint": "Live feed connected (WebSocket)",
+  "ui.pairSelect": "Select pair",
   "sc.eventsAria": "To the events section",
 
   "p.candles": "LIVE CANDLES", "p.book": "ORDER BOOK DEPTH",
@@ -530,6 +534,8 @@ const uk: Dict = {
   "ui.alive": "● доступний", "ui.down": "● недоступний",
   "ui.rank": "№{n} за капіталізацією",
   "ui.ecoTitle": "Спрощена анімація (також вмикається автоматично при prefers-reduced-motion)",
+  "ui.liveHint": "Живий потік підключено (WebSocket)",
+  "ui.pairSelect": "Вибір пари",
   "sc.eventsAria": "До розділу «Події»",
 
   "p.candles": "LIVE-СВІЧІ", "p.book": "СТАКАН ЗАЯВОК",

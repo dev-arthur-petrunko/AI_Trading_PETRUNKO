@@ -376,6 +376,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
 
       ws.onclose = () => {
+        // a stale socket (closed by StrictMode cleanup / a replacement) must not
+        // flip `connected` for the socket that is actually live now
+        if (wsRef.current !== ws) return;
         setConnected(false);
         if (pingTimer.current) clearInterval(pingTimer.current);
         if (closed) return;

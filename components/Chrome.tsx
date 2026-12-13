@@ -30,8 +30,24 @@ const NAV: { id: Sub; key: TKey }[] = [
 export function TopBar() {
   const { sub, setSub, source, setSource, health, connected, latencyMs, t, lang, setLang, symbol, setSymbol, stat, forecast, searchOpen, setSearchOpen } = useStore();
   const [clock, setClock] = useState<string | null>(null);
-  // sticky TopBar + compact line once the title scrolls away (spec v3 §A)
-  const [compact, setCompact] = useState(false);
+  const [glitch, setGlitch] = useState(false);
+
+  // rare glitch of the title (moved into the TopBar to free the body for panels)
+  useEffect(() => {
+    let alive = true;
+    const loop = () => {
+      if (!alive) return;
+      const wait = 8000 + Math.random() * 2000;
+      setTimeout(() => {
+        if (!alive) return;
+        setGlitch(true);
+        setTimeout(() => alive && setGlitch(false), 300);
+        loop();
+      }, wait);
+    };
+    loop();
+    return () => { alive = false; };
+  }, []);
 
   // Global ⌘K / Ctrl+K search palette (spec §C1) — TopBar is mounted on every view
   useEffect(() => {
@@ -50,21 +66,20 @@ export function TopBar() {
   useEffect(() => {
     setClock(utcClock());
     const ti = setInterval(() => setClock(utcClock()), 1000);
-    const onScroll = () => setCompact(window.scrollY > 80);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      clearInterval(ti);
-      window.removeEventListener("scroll", onScroll);
-    };
+    return () => clearInterval(ti);
   }, []);
 
   return (
     <>
       <header className="topbar">
-      <div className="brand" onClick={() => setSub("dash")}>
+      <div className="brand" onClick={() => setSub("dash")} title={t("brand.sub")}>
         <span className="logo">⟁</span>
-        <span className="brand-name head-font">PETRUNKO<span className="cy">.AI</span></span>
+        <span className="brand-txt">
+          <span className={`brand-name head-font glitch ${glitch ? "on" : ""}`} data-text="AI TRADING PETRUNKO">
+            AI TRADING PETRUNKO
+          </span>
+          <span className="brand-sub mono">{t("brand.sub")}</span>
+        </span>
       </div>
 
       <nav className="nav">
@@ -79,15 +94,24 @@ export function TopBar() {
         ))}
       </nav>
 
-      <div className={`compactline mono ${compact ? "on" : ""}`} aria-hidden>
-        <b>{symbol}</b>
-        <span className="mono">{stat?.price !== undefined ? fmtPrice(stat.price, symbol) : "—"}</span>
-        <span className={forecast && forecast.probUp >= 0.5 ? "bull" : "bear"}>
-          P↑ {forecast ? (forecast.probUp * 100).toFixed(1) + "%" : "—"}
-        </span>
-      </div>
-
       <div className="right">
+        {/* pair selector — dropdown on the right (spec §C1): frees the whole body
+            (categories+pills row) for panels; shows price + P↑ of the current pair */}
+        <PairMenu symbol={symbol} statPrice={stat?.price} pup={forecast ? forecast.probUp : undefined} />
+
+        {/* LIVE = feed connected (green); red only when the WS actually drops */}
+        <span
+          className={`live-dot ${connected ? "on" : ""}`}
+          title={connected ? t("ui.liveHint") : t("ui.wsReconnect")}
+        >
+          <i />
+          {connected ? t("live") : t("sync")}
+        </span>
+
+        <span className="clock mono">{clock ?? "--:--:-- UTC"}</span>
+        <span className="lat mono" title={t("ui.latency")}>
+          {latencyMs}ms
+        </span>
         <div className="lang" role="group" aria-label={t("ui.langAria")}>
           {LANGS.map((l) => (
             <button
@@ -100,14 +124,6 @@ export function TopBar() {
             </button>
           ))}
         </div>
-        <span className="clock mono">{clock ?? "--:--:-- UTC"}</span>
-        <span className="live-dot" title={connected ? t("ui.wsConnected") : t("ui.wsReconnect")}>
-          <i style={{ background: connected ? undefined : COLORS.dim }} />
-          {connected ? t("live") : t("sync")}
-        </span>
-        <span className="lat mono" title={t("ui.latency")}>
-          {latencyMs}ms
-        </span>
         <div className="src" role="group" aria-label={t("ui.srcAria")}>
           {(["binance", "bybit", "auto"] as const).map((s) => (
             <button
@@ -144,18 +160,15 @@ export function TopBar() {
           position: sticky; top: 0; z-index: 30;
         }
         /* compact line (spec v3 §A): asset · price · P↑ — appears once the title scrolls away */
-        .compactline {
-          display: inline-flex; align-items: center; gap: calc(var(--u) * 8);
-          font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--ink);
-          max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
-          transition: max-width 0.3s ease, opacity 0.25s ease;
-          border-left: 1px solid var(--stroke);
-        }
-        .compactline.on { max-width: calc(var(--u) * 340); opacity: 1; padding-left: calc(var(--u) * 10); }
-        .compactline b { color: var(--cyan); font-weight: 700; }
-        .brand { display: flex; align-items: center; gap: calc(var(--u) * 8); cursor: pointer; }
+        /* title lives in the brand block (spec §A — moved from the page body) */
+        .brand { display: flex; align-items: center; gap: calc(var(--u) * 8); cursor: pointer; min-width: 0; }
         .brand .logo { color: var(--cyan); font-size: calc(var(--u) * 22); text-shadow: 0 0 12px var(--cyan); }
-        .brand-name { font-size: var(--fs-m); letter-spacing: 0.22em; font-weight: 700; }
+        .brand-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+        .brand-name { font-size: var(--fs-m); letter-spacing: 0.18em; font-weight: 700; white-space: nowrap; }
+        .brand-sub {
+          font-size: max(8px, calc(var(--u) * 9)); letter-spacing: 0.12em; color: var(--dim);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--u) * 430);
+        }
         .nav { display: flex; gap: calc(var(--u) * 2); flex: 1; min-width: 0; overflow: hidden; }
         .nav-item {
           background: transparent; border: 1px solid transparent; color: var(--dim);
@@ -198,61 +211,31 @@ export function TopBar() {
   );
 }
 
-export function TitleBlock() {
-  const { swapKey, t } = useStore();
-  const [glitch, setGlitch] = useState(false);
 
+/** Pair selector: dropdown menu on the right of the TopBar (spec §C1).
+ *  Categories + pairs + ★ favourites in one compact menu — the page body keeps
+ *  every pixel for panels (the old full-width pills row is gone). */
+function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: number; pup?: number }) {
+  const { setSymbol, stats, t, pills: storePills, assets, rank, category, setCategory, fav, toggleFav } = useStore();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  // click outside / Esc closes (spec §C1 palette rules)
   useEffect(() => {
-    let alive = true;
-    const loop = () => {
-      if (!alive) return;
-      const wait = 8000 + Math.random() * 2000; // rare glitch every 8–10s
-      setTimeout(() => {
-        if (!alive) return;
-        setGlitch(true);
-        setTimeout(() => alive && setGlitch(false), 300);
-        loop();
-      }, wait);
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    loop();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
     return () => {
-      alive = false;
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [open]);
 
-  return (
-    <div className="title-block" key={swapKey}>
-      <h1 className={`glitch title-breath ${glitch ? "on" : ""}`} data-text="AI TRADING PETRUNKO">
-        AI TRADING PETRUNKO
-      </h1>
-      <p className="sub mono">{t("brand.sub")}</p>
-      <Style>{`
-        .title-block { text-align: center; padding: calc(var(--u) * 6) 0 calc(var(--u) * 4); position: relative; z-index: 5; }
-        h1 {
-          margin: 0;
-          font-family: "Orbitron", sans-serif;
-          font-size: var(--fs-xl);
-          font-weight: 800;
-          letter-spacing: 0.28em;
-          color: var(--ink);
-        }
-        .sub { margin: calc(var(--u) * 4) 0 0; font-size: var(--fs-xs); letter-spacing: 0.32em; color: var(--dim); text-transform: uppercase; }
-        @media (max-width: 1024px) {
-          h1 { font-size: calc(var(--u) * 34); letter-spacing: 0.16em; }
-          .sub { letter-spacing: 0.14em; }
-        }
-      `}</Style>
-    </div>
-  );
-}
-
-export function CoinPills() {
-  const {
-    symbol, setSymbol, stats, swapKey, t, pills: storePills, assets, rank,
-    category, setCategory, fav, toggleFav,
-  } = useStore();
-
-  // pills come from the store (category-aware, spec §C1); inside CRYPTO keep rank order first
+  // pills come from the store (category-aware); inside CRYPTO keep the rank order first
   const pills = useMemo(() => {
     if (category !== "CRYPTO" || !rank.length) return storePills;
     const pos = new Map(rank.map((r, i) => [r.id, i]));
@@ -264,104 +247,156 @@ export function CoinPills() {
     });
   }, [category, rank, storePills]);
 
-  const ref = useRef<HTMLDivElement>(null);
   const dotOf = (id: string) => CLASS_DOT[assets.find((a) => a.id === id)?.cls ?? "CRYPTO"] ?? CLASS_DOT.CRYPTO;
+  const pick = (id: string) => { setSymbol(id); setOpen(false); };
 
   return (
-    <div className="pills-wrap" key={swapKey}>
-      {/* category tabs (spec §C1) — one thin scrollable row above the pills */}
-      <div className="cats">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            className={`cat-tab ${category === c ? "on" : ""}`}
-            onClick={() => setCategory(c)}
-            aria-pressed={category === c}
-          >
-            {t(`cat.${c === "STAR" ? "star" : c}` as TKey)}
-          </button>
-        ))}
-      </div>
+    <div className="pairmenu" ref={wrapRef}>
+      <button
+        className={`pair-trigger mono ${open ? "on" : ""}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        title={t("ui.pairSelect")}
+      >
+        <span className="pt-dot" style={{ background: dotOf(symbol), boxShadow: `0 0 6px ${dotOf(symbol)}` }} aria-hidden />
+        <b>{symbol}</b>
+        <span className="pt-price">{statPrice !== undefined ? fmtPrice(statPrice, symbol) : "—"}</span>
+        {pup !== undefined && (
+          <span className={`pt-pup ${pup >= 0.5 ? "bull" : "bear"}`}>P↑{(pup * 100).toFixed(0)}%</span>
+        )}
+        <span className={`pt-caret ${open ? "on" : ""}`}>▾</span>
+      </button>
 
-      <div className="pills" ref={ref}>
-        {pills.map((s, i) => {
-          const chg = stats[s]?.chg;
-          const active = symbol === s;
-          return (
-            <Fragment key={s}>
+      {open && (
+        <div className="pair-pop" role="menu">
+          {/* category tabs (spec §C1) */}
+          <div className="cats scroll-thin">
+            {CATEGORIES.map((c) => (
               <button
-                className={`pill ${active ? "on" : ""}`}
-                onClick={() => setSymbol(s)}
-                title={t("ui.rank", { n: i + 1 })}
+                key={c}
+                className={`cat-tab ${category === c ? "on" : ""}`}
+                onClick={() => setCategory(c)}
+                aria-pressed={category === c}
               >
-                <span className="cls-dot" style={{ background: dotOf(s), boxShadow: `0 0 6px ${dotOf(s)}` }} aria-hidden />
-                <span className="sym">{s}</span>
-                {chg !== undefined && (
-                  <span className={`chg mono ${chg >= 0 ? "bull" : "bear"}`}>{fmtPct(chg / 100, 1)}</span>
-                )}
+                {t(`cat.${c === "STAR" ? "star" : c}` as TKey)}
               </button>
-              {/* ★ right of the ACTIVE pill toggles favourites (spec §C1) — one small button only */}
-              {active && (
-                <button
-                  className={`fav-btn ${fav.includes(s) ? "on" : ""}`}
-                  onClick={() => toggleFav(s)}
-                  title={t("fav.title")}
-                  aria-pressed={fav.includes(s)}
-                >
-                  ★
-                </button>
-              )}
-            </Fragment>
-          );
-        })}
-      </div>
+            ))}
+          </div>
+
+          {/* pair list for the active category */}
+          <div className="pair-list scroll-thin">
+            {pills.map((s, i) => {
+              const chg = stats[s]?.chg;
+              const active = symbol === s;
+              return (
+                <Fragment key={s}>
+                  <button
+                    className={`pair-row ${active ? "on" : ""}`}
+                    onClick={() => pick(s)}
+                    title={t("ui.rank", { n: i + 1 })}
+                  >
+                    <span className="cls-dot" style={{ background: dotOf(s), boxShadow: `0 0 6px ${dotOf(s)}` }} aria-hidden />
+                    <span className="pr-sym">{s}</span>
+                    <span className="pr-name dim">{assets.find((a) => a.id === s)?.name}</span>
+                    <span className="pr-price">{stats[s]?.price !== undefined ? fmtPrice(stats[s]?.price, s) : "—"}</span>
+                    {chg !== undefined && (
+                      <span className={`pr-chg ${chg >= 0 ? "bull" : "bear"}`}>{fmtPct(chg / 100, 1)}</span>
+                    )}
+                  </button>
+                  {active && (
+                    <button
+                      className={`fav-btn ${fav.includes(s) ? "on" : ""}`}
+                      onClick={() => toggleFav(s)}
+                      title={t("fav.title")}
+                      aria-pressed={fav.includes(s)}
+                    >
+                      ★
+                    </button>
+                  )}
+                </Fragment>
+              );
+            })}
+          </div>
+          <div className="pair-hint mono dim">{t("search.hint")}</div>
+        </div>
+      )}
 
       <Style>{`
-        .pills-wrap { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) 0; }
-        /* category tabs (spec §C1): thin nav-style buttons, one row, scroll on mobile */
-        .cats {
-          display: flex; gap: calc(var(--u) * 4); max-width: 100%;
-          overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+        /* pair selector: compact trigger + dropdown anchored to the TopBar's right */
+        .pairmenu { position: relative; display: flex; align-items: center; }
+        .pair-trigger {
+          display: inline-flex; align-items: center; gap: calc(var(--u) * 7);
+          background: rgba(10,20,35,0.85); border: 1px solid var(--stroke); color: var(--ink);
+          font-size: var(--fs-s); letter-spacing: 0.08em; font-family: "JetBrains Mono", monospace;
+          padding: calc(var(--u) * 5) calc(var(--u) * 9); cursor: pointer;
+          transition: border-color 0.16s ease, box-shadow 0.16s ease; white-space: nowrap;
         }
-        .cats::-webkit-scrollbar { display: none; }
+        .pair-trigger:hover, .pair-trigger.on { border-color: var(--cyan); box-shadow: 0 0 12px rgba(45,212,255,0.25); }
+        .pair-trigger b { color: var(--cyan); font-weight: 700; }
+        .pt-dot { width: 7px; height: 7px; min-width: 7px; border-radius: 50%; display: inline-block; }
+        .pt-price { color: var(--ink); }
+        .pt-pup { font-size: var(--fs-xs); }
+        .pt-caret { color: var(--dim); transition: transform 0.2s ease; }
+        .pt-caret.on { transform: rotate(180deg); }
+        /* dropdown — top-right under the trigger, over the page */
+        .pair-pop {
+          position: absolute; top: calc(100% + var(--u) * 6); right: 0; z-index: 40;
+          width: max-content; max-width: min(92vw, calc(var(--u) * 720));
+          background: rgba(6,12,22,0.98); border: 1px solid var(--cyan);
+          box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 40) rgba(0,0,0,0.6), 0 0 24px rgba(45,212,255,0.15);
+          display: flex; flex-direction: column; overflow: hidden;
+          animation: pairIn 0.14s ease-out;
+        }
+        @keyframes pairIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        .pair-pop .cats {
+          display: flex; gap: calc(var(--u) * 3); padding: calc(var(--u) * 6) calc(var(--u) * 8);
+          border-bottom: 1px solid var(--stroke); overflow-x: auto; scrollbar-width: none;
+        }
+        .pair-pop .cats::-webkit-scrollbar { display: none; }
         .cat-tab {
           background: transparent; border: 1px solid transparent; color: var(--dim);
           font-family: "Rajdhani", sans-serif; font-weight: 600;
-          font-size: var(--fs-s); letter-spacing: 0.12em; text-transform: uppercase;
-          padding: calc(var(--u) * 4) calc(var(--u) * 10); cursor: pointer;
+          font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase;
+          padding: calc(var(--u) * 3) calc(var(--u) * 7); cursor: pointer;
           transition: all 0.16s ease; white-space: nowrap; flex: 0 0 auto;
         }
         .cat-tab:hover { color: var(--ink); border-color: rgba(45,212,255,0.35); }
         .cat-tab.on {
           color: #03130b; background: var(--cyan); border-color: var(--cyan);
-          box-shadow: 0 0 14px rgba(45,212,255,0.45); font-weight: 700;
+          box-shadow: 0 0 10px rgba(45,212,255,0.45); font-weight: 700;
         }
-        .pills { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; justify-content: center; align-items: center; }
-        .pill {
+        .pair-list {
+          display: flex; flex-wrap: wrap; gap: 1px; padding: calc(var(--u) * 6);
+          max-height: min(52vh, calc(var(--u) * 640)); overflow-y: auto; align-content: flex-start;
+        }
+        .pair-row {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 7);
+          flex: 0 1 auto; background: rgba(10,20,35,0.7); border: 1px solid var(--stroke);
+          color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
+          padding: calc(var(--u) * 5) calc(var(--u) * 9); cursor: pointer;
+          letter-spacing: 0.06em; transition: all 0.15s ease;
+        }
+        .pair-row:hover { border-color: var(--cyan); color: var(--ink); transform: translateY(-1px); }
+        .pair-row.on { color: #03130b; background: var(--bull); border-color: var(--bull); font-weight: 700; }
+        .pair-row .pr-sym { color: inherit; font-weight: 700; }
+        .pair-row .pr-name { max-width: calc(var(--u) * 160); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--fs-xs) * 0.9); }
+        .pair-row .pr-price { color: inherit; }
+        .pair-row .pr-chg { font-size: calc(var(--fs-xs) * 0.92); }
+        .pair-row .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; }
+        .pair-pop .fav-btn {
           border: 1px solid var(--stroke); background: rgba(10,20,35,0.7); color: var(--dim);
-          font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
-          padding: calc(var(--u) * 5) calc(var(--u) * 11); cursor: pointer;
-          letter-spacing: 0.1em; transition: all 0.18s ease;
+          font-size: var(--fs-xs); line-height: 1; padding: calc(var(--u) * 5) calc(var(--u) * 7);
+          cursor: pointer; transition: all 0.16s ease;
         }
-        .pill:hover { border-color: var(--cyan); color: var(--ink); transform: translateY(-1px); }
-        .pill.on {
-          color: #03130b; background: var(--bull); border-color: var(--bull);
-          box-shadow: 0 0 16px rgba(25,245,138,0.5); font-weight: 700;
+        .pair-pop .fav-btn:hover { color: var(--amber); border-color: var(--amber); }
+        .pair-pop .fav-btn.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 8px rgba(255,176,32,0.4); }
+        .pair-hint { padding: calc(var(--u) * 5) calc(var(--u) * 9); border-top: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.85); letter-spacing: 0.06em; }
+        @media (max-width: 700px) {
+          .pair-pop { position: fixed; left: calc(var(--u) * 8); right: calc(var(--u) * 8); top: auto; max-width: none; }
+          .pair-trigger .pt-price, .pair-trigger .pt-pup { display: none; }
+          .pair-list { max-height: 60vh; }
         }
-        .pill .chg { font-size: calc(var(--fs-xs) * 0.92); }
-        .pill.on .chg { color: #03130b !important; }
-        /* 6×6 class indicator (spec §C1) — no logos, colour chip only */
-        .pill .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; box-shadow: 0 0 6px currentColor; }
-        .pill.on .cls-dot { outline: 1px solid rgba(3,19,11,0.55); }
-        /* ★ toggle of the active pill (spec §C1) */
-        .fav-btn {
-          border: 1px solid var(--stroke); background: rgba(10,20,35,0.7); color: var(--dim);
-          font-size: var(--fs-xs); line-height: 1; padding: calc(var(--u) * 5) calc(var(--u) * 8);
-          cursor: pointer; transition: all 0.18s ease;
-        }
-        .fav-btn:hover { color: var(--amber); border-color: var(--amber); }
-        .fav-btn.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 10px rgba(255,176,32,0.4); }
       `}</Style>
     </div>
   );
