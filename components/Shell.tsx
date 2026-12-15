@@ -54,7 +54,7 @@ function HeroRightCards() {
 
   return (
     <>
-      <ArcCard id="sat-fan" className="mr-1" label={t("sat.fan")} sub="10/50/90" accent="#2DD4FF"
+      <ArcCard id="sat-fan" className="mr-1" label={t("sat.fan")} sub="10/50/90" accent="#58ACCA"
         value={m7 !== undefined ? fmtPct(m7, 1) : "—"} valueTone={(m7 ?? 0) >= 0 ? COLORS.bull : COLORS.bear}>
         <MiniFan p10={q?.p10 ?? -spread} p50={q?.p50 ?? m7 ?? 0} p90={q?.p90 ?? spread} />
       </ArcCard>
@@ -82,7 +82,7 @@ function HeroRightCards() {
       </ArcCard>
 
       <ArcCard id="sat-hit" className="mr-4" label={t("sat.hit")} sub={t("sat.hitSub")}
-        accent="#2DD4FF"
+        accent="#58ACCA"
         value={backtest?.taken ? `${(backtest.hitRateTaken * 100).toFixed(1)}%` : "—"}>
         <div className="sat-rows mono">
           <div className="sat-row">
@@ -119,8 +119,8 @@ function MiniFan({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) {
   const pts = `0,${MID} ${W},${y(p90)} ${W},${y(p10)}`;
   return (
     <svg className="mf" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-      <polygon points={pts} fill="rgba(45,212,255,0.14)" />
-      <line x1="0" y1={MID} x2={W} y2={MID} stroke="rgba(45,212,255,0.45)" strokeWidth="1" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+      <polygon points={pts} fill="rgba(88,172,202,0.14)" />
+      <line x1="0" y1={MID} x2={W} y2={MID} stroke="rgba(88,172,202,0.45)" strokeWidth="1" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
       <line x1="0" y1={MID} x2={W} y2={y(p50)} stroke={p50 >= 0 ? COLORS.bull : COLORS.bear} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
       <circle cx={W} cy={y(p50)} r="2.4" fill={p50 >= 0 ? COLORS.bull : COLORS.bear} />
     </svg>
@@ -363,8 +363,8 @@ function Content() {
         .more .arr { font-size: calc(var(--fs-l) * 1.2); color: var(--cyan); animation: morePulse 1.8s ease-in-out infinite; }
         .more:hover { color: var(--cyan); }
         @keyframes morePulse {
-          0%, 100% { transform: translateY(0); opacity: 0.7; text-shadow: 0 0 6px rgba(45,212,255,0.3); }
-          50% { transform: translateY(6px); opacity: 1; text-shadow: 0 0 16px rgba(45,212,255,0.8); }
+          0%, 100% { transform: translateY(0); opacity: 0.7; text-shadow: 0 0 6px rgba(88,172,202,0.3); }
+          50% { transform: translateY(6px); opacity: 1; text-shadow: 0 0 16px rgba(88,172,202,0.8); }
         }
         @media (prefers-reduced-motion: reduce) { .more .arr { animation: none; opacity: 1; } }
         @media (max-width: 699px) {

@@ -273,7 +273,7 @@ const btCss = `
   .bt-warn {
     flex: 0 0 auto; margin: 0 0 calc(var(--u) * 10);
     border-left: calc(var(--u) * 3) solid var(--amber);
-    background: rgba(255,176,32,0.10);
+    background: rgba(220,163,71,0.10);
     color: var(--amber); font-size: calc(var(--fs-xs) * 0.9);
     letter-spacing: 0.04em; line-height: 1.5; padding: calc(var(--u) * 6) calc(var(--u) * 10);
   }
@@ -294,16 +294,16 @@ const btCss = `
   .mcell { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); min-width: calc(var(--u) * 34); flex: 1; }
   .mbar-track { position: relative; width: 100%; height: calc(var(--u) * 64); background: rgba(27,58,92,0.35); display: flex; align-items: flex-end; }
   .mbar { width: 100%; transition: height 0.5s ease; }
-  .mbar.good { background: linear-gradient(180deg, rgba(25,245,138,0.9), rgba(25,245,138,0.35)); }
-  .mbar.bad { background: linear-gradient(180deg, rgba(255,59,92,0.85), rgba(255,59,92,0.3)); }
-  .mref { position: absolute; left: 0; right: 0; height: 1px; background: var(--amber); opacity: 0.85; box-shadow: 0 0 6px rgba(255,176,32,0.7); }
+  .mbar.good { background: linear-gradient(180deg, rgba(69,181,132,0.9), rgba(69,181,132,0.35)); }
+  .mbar.bad { background: linear-gradient(180deg, rgba(208,93,108,0.85), rgba(208,93,108,0.3)); }
+  .mref { position: absolute; left: 0; right: 0; height: 1px; background: var(--amber); opacity: 0.85; box-shadow: 0 0 6px rgba(220,163,71,0.7); }
   .mlab { font-size: calc(var(--fs-xs) * 0.78); color: var(--dim); }
   .mval { font-size: calc(var(--fs-xs) * 0.85); font-weight: 700; }
 
   .ctable { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); max-height: calc(var(--u) * 620); overflow-y: auto; }
   .ctr { display: grid; grid-template-columns: 1.1fr repeat(6, 1fr); gap: calc(var(--u) * 6); padding: calc(var(--u) * 5) calc(var(--u) * 8); background: rgba(10,20,35,0.55); border-left: calc(var(--u) * 2) solid transparent; }
   .ctr.head { background: transparent; color: var(--dim); letter-spacing: 0.1em; font-size: calc(var(--fs-xs) * 0.8); border-bottom: 1px solid var(--stroke); }
-  .ctr.me { border-left-color: var(--cyan); background: rgba(45,212,255,0.1); }
+  .ctr.me { border-left-color: var(--cyan); background: rgba(88,172,202,0.1); }
   .ctr .cid { color: var(--ink); font-weight: 700; letter-spacing: 0.06em; }
   .ctr span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -314,9 +314,9 @@ const btCss = `
   .cbars { display: flex; flex-direction: column; gap: 3px; }
   .cbar { height: calc(var(--u) * 16); display: flex; align-items: center; padding-left: calc(var(--u) * 6); transition: width 0.6s ease; min-width: fit-content; }
   .cbar span { font-size: calc(var(--fs-xs) * 0.85); white-space: nowrap; }
-  .cbar.pred { background: rgba(45,212,255,0.25); border: 1px solid rgba(45,212,255,0.6); color: var(--cyan); }
-  .cbar.real.good { background: rgba(25,245,138,0.25); border: 1px solid rgba(25,245,138,0.7); color: var(--bull); }
-  .cbar.real.bad { background: rgba(255,59,92,0.22); border: 1px solid rgba(255,59,92,0.7); color: var(--bear); }
+  .cbar.pred { background: rgba(88,172,202,0.25); border: 1px solid rgba(88,172,202,0.6); color: var(--cyan); }
+  .cbar.real.good { background: rgba(69,181,132,0.25); border: 1px solid rgba(69,181,132,0.7); color: var(--bull); }
+  .cbar.real.bad { background: rgba(208,93,108,0.22); border: 1px solid rgba(208,93,108,0.7); color: var(--bear); }
   .note { font-size: calc(var(--fs-xs) * 0.9); color: var(--ink); line-height: 1.6; border-left: 2px solid var(--cyan); padding-left: calc(var(--u) * 10); margin: 0; }
   .disc { font-size: calc(var(--fs-xs) * 0.85); color: var(--dim); margin: 0; }
   @media (max-width: 1024px) {
@@ -440,7 +440,7 @@ function Equity({
         .eq { font-size: var(--fs-xs); display: flex; flex-direction: column; gap: calc(var(--u) * 6); }
         .eq .row { display: flex; justify-content: space-between; }
         .eq .bar { position: relative; height: calc(var(--u) * 10); background: rgba(27,58,92,0.4); }
-        .eq .fill-s { height: 100%; background: linear-gradient(90deg, rgba(45,212,255,0.5), rgba(25,245,138,0.6)); transition: width 0.6s; }
+        .eq .fill-s { height: 100%; background: linear-gradient(90deg, rgba(88,172,202,0.5), rgba(69,181,132,0.6)); transition: width 0.6s; }
         .eq .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--amber); }
       `}</Style>
     </div>

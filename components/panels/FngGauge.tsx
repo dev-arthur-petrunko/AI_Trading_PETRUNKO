@@ -35,7 +35,7 @@ export function FngGauge() {
   const angle = -90 + (shown / 100) * 180; // -90..+90
 
   const color =
-    value < 25 ? COLORS.bear : value < 45 ? "#FF7A45" : value < 55 ? COLORS.amber : value < 75 ? "#9BE85B" : COLORS.bull;
+    value < 25 ? COLORS.bear : value < 45 ? "#E27C50" : value < 55 ? COLORS.amber : value < 75 ? "#A2D161" : COLORS.bull;
   const label = data?.label ?? "—";
 
   const ticks = Array.from({ length: 11 }, (_, i) => i * 10);
@@ -127,7 +127,7 @@ export function FngGauge() {
       {stats && (
         <div className="fng-hist">
           <svg className="fng-spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden>
-            <polygon points={`0,40 ${stats.pts} 200,40`} fill="rgba(45,212,255,0.10)" />
+            <polygon points={`0,40 ${stats.pts} 200,40`} fill="rgba(88,172,202,0.10)" />
             <polyline points={stats.pts} fill="none" stroke={COLORS.cyan} strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
           </svg>
           <div className="fng-stats mono">

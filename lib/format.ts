@@ -75,10 +75,10 @@ export function monthKey(t: number): string {
 }
 
 export const COLORS = {
-  bull: "#19F58A",
-  bear: "#FF3B5C",
-  cyan: "#2DD4FF",
-  amber: "#FFB020",
+  bull: "#45B584",
+  bear: "#D05D6C",
+  cyan: "#58ACCA",
+  amber: "#DCA347",
   ink: "#D8E6F5",
   dim: "#6F8AA8",
   stroke: "#1B3A5C",

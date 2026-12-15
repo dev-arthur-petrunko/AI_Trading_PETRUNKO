@@ -28,16 +28,16 @@ const CARD_IDS = [
 
 /** accent per card (the ray inherits the card's accent) */
 const ACCENT: Record<string, string> = {
-  "mc-prob": "#19F58A",
-  "mc-conf": "#2DD4FF",
-  "mc-rsi": "#8A7BFF",
-  "mc-macd": "#FFB020",
-  "mc-vol": "#FF7A45",
-  "mc-funding": "#7FE0FF",
+  "mc-prob": "#45B584",
+  "mc-conf": "#58ACCA",
+  "mc-rsi": "#978BD0",
+  "mc-macd": "#DCA347",
+  "mc-vol": "#E27C50",
+  "mc-funding": "#88CADD",
   "g-book": COLORS.bear,
   "g-fng": COLORS.amber,
   "g-fan": COLORS.bull,
-  "g-timeline": "#FF7A45",
+  "g-timeline": "#E27C50",
   "sat-fan": COLORS.cyan,
   "sat-risk": COLORS.amber,
   "sat-top3": COLORS.bull,
@@ -252,7 +252,7 @@ export function OrbitLayer() {
               cy={geo.cy}
               r={r}
               fill="none"
-              stroke="rgba(45,212,255,0.15)"
+              stroke="rgba(88,172,202,0.15)"
               strokeWidth={i === 2 ? 1.4 : 1}
               strokeDasharray={i === 1 ? "3 7" : undefined}
             />

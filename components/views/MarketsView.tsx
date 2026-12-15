@@ -77,8 +77,8 @@ export function MarketsView() {
         .mkt .h, .mkt .r { display: grid; grid-template-columns: 40px 1fr 1.3fr 1fr 1.2fr 1.2fr 1.2fr 1fr; gap: calc(var(--u) * 8); padding: calc(var(--u) * 5) calc(var(--u) * 14); align-items: center; }
         .mkt .h { color: var(--dim); letter-spacing: 0.1em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); }
         .mkt .r { cursor: pointer; border-bottom: 1px solid rgba(27,58,92,0.35); transition: background 0.15s; }
-        .mkt .r:hover { background: rgba(45,212,255,0.07); }
-        .mkt .r.on { background: rgba(25,245,138,0.1); box-shadow: inset 3px 0 0 var(--bull); }
+        .mkt .r:hover { background: rgba(88,172,202,0.07); }
+        .mkt .r.on { background: rgba(69,181,132,0.1); box-shadow: inset 3px 0 0 var(--bull); }
         .mkt .sym { color: var(--ink); font-weight: 700; letter-spacing: 0.06em; display: inline-flex; align-items: center; gap: calc(var(--u) * 5); }
         /* 6×6 class indicator chip next to the ticker (spec §C1) */
         .mkt .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; border-radius: 1px; }

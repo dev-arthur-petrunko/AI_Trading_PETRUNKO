@@ -93,8 +93,8 @@ export function AnalogsView() {
         .lst .h, .lst .r { display: grid; grid-template-columns: 1.2fr 1fr 0.9fr 0.9fr 0.9fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 5) calc(var(--u) * 14); align-items: center; }
         .lst .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); }
         .lst .r { cursor: pointer; border-bottom: 1px solid rgba(27,58,92,0.35); position: relative; }
-        .lst .r:hover { background: rgba(45,212,255,0.07); }
-        .lst .r.on { background: rgba(255,176,32,0.1); box-shadow: inset 3px 0 0 var(--amber); }
+        .lst .r:hover { background: rgba(88,172,202,0.07); }
+        .lst .r.on { background: rgba(220,163,71,0.1); box-shadow: inset 3px 0 0 var(--amber); }
         .simbar { display: inline-block; height: calc(var(--u) * 5); background: linear-gradient(90deg, ${COLORS.cyan}, ${COLORS.bull}); margin-right: calc(var(--u) * 6); vertical-align: middle; opacity: 0.8; }
         .how { font-size: calc(var(--fs-xs) * 0.95); line-height: 1.75; color: var(--dim); }
         .empty { padding: calc(var(--u) * 10); }

@@ -41,8 +41,8 @@ export function LiveCandles({ compact = false }: { compact?: boolean }) {
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(45,212,255,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
-        horzLine: { color: "rgba(45,212,255,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
+        vertLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
+        horzLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
       },
       rightPriceScale: { borderColor: COLORS.stroke, scaleMargins: { top: 0.12, bottom: 0.14 } }, // price axis keeps default width; rightOffset below reserves label space (Exercise D)
       timeScale: {
@@ -59,8 +59,8 @@ export function LiveCandles({ compact = false }: { compact?: boolean }) {
       downColor: COLORS.bear,
       borderUpColor: COLORS.bull,
       borderDownColor: COLORS.bear,
-      wickUpColor: "rgba(25,245,138,0.85)",
-      wickDownColor: "rgba(255,59,92,0.85)",
+      wickUpColor: "rgba(69,181,132,0.85)",
+      wickDownColor: "rgba(208,93,108,0.85)",
       priceLineColor: COLORS.cyan,
       priceLineWidth: 1,
       priceLineStyle: 2,

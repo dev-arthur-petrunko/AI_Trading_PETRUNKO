@@ -59,8 +59,8 @@ export function RollNumber({
         })}
       </span>
       <Style>{`
-        .roll-wrap[data-flash="up"] { color: #19f58a; text-shadow: 0 0 calc(var(--u) * 12) rgba(25,245,138,0.6); }
-        .roll-wrap[data-flash="dn"] { color: #ff3b5c; text-shadow: 0 0 calc(var(--u) * 12) rgba(255,59,92,0.6); }
+        .roll-wrap[data-flash="up"] { color: #45B584; text-shadow: 0 0 calc(var(--u) * 12) rgba(69,181,132,0.6); }
+        .roll-wrap[data-flash="dn"] { color: #D05D6C; text-shadow: 0 0 calc(var(--u) * 12) rgba(208,93,108,0.6); }
         .roll-wrap { display: inline-block; transition: color 0.3s; }
       `}</Style>
     </span>

@@ -71,7 +71,7 @@ export function MetricCards() {
   const metrics: MetricDef[] = [
     {
       key: "prob",
-      accent: "#19F58A",
+      accent: "#45B584",
       label: t("m.prob"),
       value: (c) => `${(c.probUp * 100).toFixed(1)}%`,
       bar: (c) => c.probUp,
@@ -80,7 +80,7 @@ export function MetricCards() {
     },
     {
       key: "conf",
-      accent: "#2DD4FF",
+      accent: "#58ACCA",
       label: t("m.conf"),
       value: (c) => `${(c.confidence * 100).toFixed(0)}%`,
       bar: (c) => c.confidence,
@@ -89,7 +89,7 @@ export function MetricCards() {
     },
     {
       key: "rsi",
-      accent: "#8A7BFF",
+      accent: "#978BD0",
       label: "RSI 14",
       value: (c) => fmtNum(c.rsi, 1),
       bar: (c) => c.rsi / 100,
@@ -98,7 +98,7 @@ export function MetricCards() {
     },
     {
       key: "macd",
-      accent: "#FFB020",
+      accent: "#DCA347",
       label: "MACD HIST",
       value: (c) => fmtPct(c.macdHist / Math.max(1e-9, c.history.at(-1) ?? 1), 3),
       bar: (c) => Math.min(1, Math.abs(c.macdHist) / Math.max(1e-9, (c.history.at(-1) ?? 1) * 0.004)),
@@ -107,7 +107,7 @@ export function MetricCards() {
     },
     {
       key: "vol",
-      accent: "#FF7A45",
+      accent: "#E27C50",
       label: t("m.vol"),
       value: (c) => `${c.volatility.toFixed(1)}%`,
       bar: (c) => Math.min(1, c.volatility / 150),
@@ -116,7 +116,7 @@ export function MetricCards() {
     },
     {
       key: "funding",
-      accent: "#7FE0FF",
+      accent: "#88CADD",
       label: t("m.funding"),
       value: (c) => (c.funding !== undefined ? `${(c.funding * 100).toFixed(4)}%` : "—"),
       bar: (c) => Math.min(1, Math.abs(c.funding ?? 0) / 0.0005),
@@ -160,14 +160,14 @@ export function MetricCards() {
           font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.08em;
           color: var(--cyan); background: rgba(5,10,18,0.92);
           border: 1px solid var(--cyan); padding: calc(var(--u) * 2) calc(var(--u) * 6);
-          text-shadow: 0 0 calc(var(--u) * 6) rgba(45,212,255,0.7);
+          text-shadow: 0 0 calc(var(--u) * 6) rgba(88,172,202,0.7);
           animation: coreChip 3.4s ease both; pointer-events: none; white-space: nowrap;
           width: fit-content;
         }
         @keyframes coreChip { 0% { opacity: 0; transform: translateX(14px); } 12% { opacity: 1; transform: none; } 84% { opacity: 1; } 100% { opacity: 0; } }
         .from-core + .mc-sat { animation: cardLit 1s ease both; }
         @keyframes cardLit {
-          0% { border-color: var(--cyan); box-shadow: 0 0 calc(var(--u) * 12) rgba(45,212,255,0.3); }
+          0% { border-color: var(--cyan); box-shadow: 0 0 calc(var(--u) * 12) rgba(88,172,202,0.3); }
           100% { box-shadow: none; }
         }
         @media (max-width: 1099px), (orientation: portrait) and (max-width: 1499px), (max-width: 699px) {

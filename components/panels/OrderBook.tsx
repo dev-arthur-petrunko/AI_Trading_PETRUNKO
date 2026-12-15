@@ -113,10 +113,10 @@ export function OrderBook() {
                   width: `${w}%`,
                   background:
                     r.side === "bid"
-                      ? "rgba(25,245,138,0.16)"
-                      : "rgba(255,59,92,0.16)",
+                      ? "rgba(69,181,132,0.16)"
+                      : "rgba(208,93,108,0.16)",
                   borderRight:
-                    r.side === "bid" ? "2px solid rgba(25,245,138,0.7)" : "2px solid rgba(255,59,92,0.7)",
+                    r.side === "bid" ? "2px solid rgba(69,181,132,0.7)" : "2px solid rgba(208,93,108,0.7)",
                   left: r.side === "ask" ? undefined : 0,
                   right: r.side === "ask" ? 0 : undefined,
                 }}
@@ -142,8 +142,8 @@ export function OrderBook() {
       <Style>{`
         .ob { display: flex; flex-direction: column; height: 100%; gap: calc(var(--u) * 4); min-height: 0; }
         .imb { flex: 0 0 auto; }
-        .imb-bar { position: relative; height: calc(var(--u) * 7); background: rgba(255,59,92,0.2); overflow: hidden; }
-        .imb-bid { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(25,245,138,0.35); border-right: 2px solid var(--bull); transition: width 0.6s ease; }
+        .imb-bar { position: relative; height: calc(var(--u) * 7); background: rgba(208,93,108,0.2); overflow: hidden; }
+        .imb-bid { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(69,181,132,0.35); border-right: 2px solid var(--bull); transition: width 0.6s ease; }
         .imb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(216,230,245,0.5); }
         .imb-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 2) calc(var(--u) * 5); font-size: calc(var(--fs-xs) * 1.04); margin-top: calc(var(--u) * 2); letter-spacing: 0.06em; }
         .ob-meta { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); flex-wrap: wrap; font-size: calc(var(--fs-xs) * 0.96); margin-top: calc(var(--u) * 3); letter-spacing: 0.04em; }

@@ -137,8 +137,8 @@ export function ForecastFan() {
 
         <div className="fan-legend mono" data-prio="3">
           <span><i className="sw" style={{ background: COLORS.ink }} />{t("common.median")}</span>
-          <span><i className="sw" style={{ background: "rgba(255,176,32,0.55)" }} />{t("common.core50")}</span>
-          <span><i className="sw" style={{ background: "rgba(45,212,255,0.5)" }} />{t("common.range90")}</span>
+          <span><i className="sw" style={{ background: "rgba(220,163,71,0.55)" }} />{t("common.core50")}</span>
+          <span><i className="sw" style={{ background: "rgba(88,172,202,0.5)" }} />{t("common.range90")}</span>
           <span><i className="sw" style={{ background: COLORS.bull }} />{t("common.threatUp")}</span>
           <span><i className="sw" style={{ background: COLORS.bear }} />{t("common.threatDn")}</span>
         </div>

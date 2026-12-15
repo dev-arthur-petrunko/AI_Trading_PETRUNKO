@@ -9,22 +9,22 @@ import type { Sub } from "@/lib/store";
 
 /** Class indicator square of an asset (spec §C1: ticker + a small colour chip, no logos). */
 export const CLASS_DOT: Record<string, string> = {
-  CRYPTO: "#2DD4FF",
-  EQUITY: "#8A7BFF",
-  METAL: "#FFB020",
-  ENERGY: "#FF7A45",
-  INDEX: "#7FE3FF",
+  CRYPTO: "#58ACCA",
+  EQUITY: "#978BD0",
+  METAL: "#DCA347",
+  ENERGY: "#E27C50",
+  INDEX: "#88CADD",
 };
 
-const NAV: { id: Sub; key: TKey }[] = [
-  { id: "dash", key: "nav.dash" },
-  { id: "markets", key: "nav.markets" },
-  { id: "forecast", key: "nav.forecast" },
-  { id: "history", key: "nav.history" },
-  { id: "analogs", key: "nav.analogs" },
-  { id: "backtest", key: "nav.backtest" },
-  { id: "ai", key: "nav.ai" },
-  { id: "about", key: "nav.about" },
+const NAV: { id: Sub; key: TKey; ico: string }[] = [
+  { id: "dash", key: "nav.dash", ico: "◈" },
+  { id: "markets", key: "nav.markets", ico: "▤" },
+  { id: "forecast", key: "nav.forecast", ico: "✳" },
+  { id: "history", key: "nav.history", ico: "↺" },
+  { id: "analogs", key: "nav.analogs", ico: "⌗" },
+  { id: "backtest", key: "nav.backtest", ico: "◷" },
+  { id: "ai", key: "nav.ai", ico: "⌬" },
+  { id: "about", key: "nav.about", ico: "ⓘ" },
 ];
 
 export function TopBar() {
@@ -88,8 +88,10 @@ export function TopBar() {
             key={n.id}
             className={`nav-item ${sub === n.id ? "on" : ""}`}
             onClick={() => setSub(n.id)}
+            title={t(n.key)}
           >
-            {t(n.key)}
+            <span className="nav-ico" aria-hidden>{n.ico}</span>
+            <span className="nav-lbl">{t(n.key)}</span>
           </button>
         ))}
       </nav>
@@ -136,7 +138,7 @@ export function TopBar() {
                   : `${s.toUpperCase()}: ${health.alive[s] ? t("ui.alive") : t("ui.down")} · ${t("ui.ms", { n: health.latency[s] ?? 0 })}`
               }
             >
-              {s === "auto" ? t("src.auto") : s.toUpperCase()}
+              <span className="src-lbl">{s === "auto" ? t("src.auto") : s.toUpperCase()}</span>
               <em
                 className="src-dot"
                 style={{
@@ -149,57 +151,85 @@ export function TopBar() {
       </div>
 
       <Style>{`
+        /* ---- TopBar: matte, compact; icons take over when the width is tight ---- */
         .topbar {
           height: calc(var(--u) * 56);
           min-height: 44px;
-          display: flex; align-items: center; gap: calc(var(--u) * 14);
-          padding: 0 calc(var(--u) * 16);
-          border-bottom: 1px solid var(--stroke);
-          background: linear-gradient(180deg, rgba(10,20,35,0.9), rgba(5,10,18,0.7));
-          backdrop-filter: blur(6px);
+          display: flex; align-items: center; gap: calc(var(--u) * 10);
+          padding: 0 calc(var(--u) * 14);
+          border-bottom: 1px solid rgba(120,146,180,0.14);
+          background: linear-gradient(180deg, rgba(16,23,34,0.94), rgba(11,16,24,0.92));
+          backdrop-filter: blur(8px) saturate(0.85);
           position: sticky; top: 0; z-index: 30;
         }
-        /* compact line (spec v3 §A): asset · price · P↑ — appears once the title scrolls away */
         /* title lives in the brand block (spec §A — moved from the page body) */
-        .brand { display: flex; align-items: center; gap: calc(var(--u) * 8); cursor: pointer; min-width: 0; }
-        .brand .logo { color: var(--cyan); font-size: calc(var(--u) * 22); text-shadow: 0 0 12px var(--cyan); }
+        .brand { display: flex; align-items: center; gap: calc(var(--u) * 8); cursor: pointer; min-width: 0; flex: 0 1 auto; }
+        .brand .logo { color: rgba(88,172,202,0.75); font-size: calc(var(--u) * 20); }
         .brand-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
-        .brand-name { font-size: var(--fs-m); letter-spacing: 0.18em; font-weight: 700; white-space: nowrap; }
+        .brand-name {
+          font-size: var(--fs-m); letter-spacing: 0.16em; font-weight: 700; white-space: nowrap;
+          color: rgba(216,230,245,0.92); text-shadow: none;
+        }
         .brand-sub {
-          font-size: max(8px, calc(var(--u) * 9)); letter-spacing: 0.12em; color: var(--dim);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--u) * 430);
+          font-size: max(8px, calc(var(--u) * 9)); letter-spacing: 0.1em; color: rgba(140,164,196,0.75);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--u) * 420);
         }
-        .nav { display: flex; gap: calc(var(--u) * 2); flex: 1; min-width: 0; overflow: hidden; }
+        .nav { display: flex; gap: 0; flex: 1 1 auto; min-width: 0; justify-content: center; }
         .nav-item {
-          background: transparent; border: 1px solid transparent; color: var(--dim);
+          display: inline-flex; align-items: center; gap: calc(var(--u) * 5);
+          background: transparent; border: 1px solid transparent; color: rgba(140,164,196,0.85);
           font-family: "Rajdhani", sans-serif; font-weight: 600;
-          font-size: var(--fs-s); letter-spacing: 0.12em; text-transform: uppercase;
-          padding: calc(var(--u) * 6) calc(var(--u) * 10); cursor: pointer;
-          transition: all 0.16s ease; white-space: nowrap;
+          font-size: var(--fs-s); letter-spacing: 0.1em; text-transform: uppercase;
+          padding: calc(var(--u) * 5) calc(var(--u) * 7); cursor: pointer;
+          transition: color .16s ease, background .16s ease, border-color .16s ease; white-space: nowrap;
         }
-        .nav-item:hover { color: var(--ink); border-color: rgba(45,212,255,0.35); }
+        .nav-item:hover { color: rgba(216,230,245,0.95); border-color: rgba(120,146,180,0.3); }
         .nav-item.on {
-          color: #03130b; background: var(--cyan); border-color: var(--cyan);
-          box-shadow: 0 0 14px rgba(45,212,255,0.45); font-weight: 700;
+          color: rgba(216,230,245,0.98); background: rgba(88,172,202,0.1);
+          border-color: rgba(88,172,202,0.32); font-weight: 700;
         }
-        .right { display: flex; align-items: center; gap: calc(var(--u) * 12); }
-        .clock { font-size: var(--fs-s); color: var(--cyan); letter-spacing: 0.08em; }
-        .lat { font-size: var(--fs-xs); color: var(--dim); }
-        .src { display: flex; gap: calc(var(--u) * 4); }
+        .nav-ico { font-size: calc(var(--fs-s) * 1.05); opacity: 0.95; }
+        /* right cluster: shrink, never wrap the bar */
+        .right { display: flex; align-items: center; gap: calc(var(--u) * 7); flex: 0 0 auto; min-width: 0; }
+        .clock { font-size: var(--fs-xs); color: rgba(88,172,202,0.8); letter-spacing: 0.06em; white-space: nowrap; }
+        .lat { font-size: var(--fs-xs); color: rgba(140,164,196,0.7); white-space: nowrap; }
+        .src { display: flex; gap: 3px; }
         .src-btn {
-          display: inline-flex; align-items: center; gap: 5px;
-          background: rgba(10,20,35,0.8); border: 1px solid var(--stroke); color: var(--dim);
-          font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
-          padding: calc(var(--u) * 5) calc(var(--u) * 8); cursor: pointer;
-          letter-spacing: 0.08em; transition: all 0.16s;
+          display: inline-flex; align-items: center; gap: 4px;
+          background: rgba(20,29,42,0.75); border: 1px solid rgba(120,146,180,0.2); color: rgba(140,164,196,0.8);
+          font-family: "JetBrains Mono", monospace; font-size: max(8px, calc(var(--fs-xs) * 0.9));
+          padding: calc(var(--u) * 4) calc(var(--u) * 6); cursor: pointer;
+          letter-spacing: 0.06em; transition: all .16s; white-space: nowrap;
         }
-        .src-btn:hover { color: var(--ink); border-color: var(--cyan); }
-        .src-btn.on { color: var(--ink); border-color: var(--cyan); background: rgba(45,212,255,0.12); box-shadow: 0 0 10px rgba(45,212,255,0.3) inset; }
-        .src-dot { width: calc(var(--u) * 6); height: calc(var(--u) * 6); min-width: 5px; min-height: 5px; border-radius: 50%; display: inline-block; }
+        .src-btn:hover { color: rgba(216,230,245,0.95); border-color: rgba(88,172,202,0.4); }
+        .src-btn.on { color: rgba(216,230,245,0.95); border-color: rgba(88,172,202,0.45); background: rgba(88,172,202,0.1); }
+        .src-dot { width: 5px; height: 5px; min-width: 5px; min-height: 5px; border-radius: 50%; display: inline-block; }
+        /* --- adaptive: drop words, keep icons (bar never overflows) --- */
+        @media (max-width: 1599px) {
+          .nav-item .nav-lbl { display: none; }
+          .nav-item { padding: calc(var(--u) * 5) calc(var(--u) * 7); }
+          .brand-sub { max-width: calc(var(--u) * 300); }
+        }
+        @media (max-width: 1365px) {
+          .brand-sub { display: none; }
+          .lat { display: none; }
+        }
+        @media (max-width: 1180px) {
+          .src-lbl { display: none; } /* label-free buttons: ● only */
+          .lang-btn { padding: calc(var(--u) * 4) calc(var(--u) * 5); }
+          .pair-trigger .pt-price { display: none; }
+        }
         @media (max-width: 1024px) {
-          .topbar { flex-wrap: wrap; height: auto; padding: calc(var(--u) * 8); }
-          .nav { order: 3; width: 100%; overflow-x: auto; }
-          .right { flex-wrap: wrap; }
+          .topbar { flex-wrap: wrap; height: auto; padding: calc(var(--u) * 7) calc(var(--u) * 8); gap: calc(var(--u) * 6); }
+          .nav { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+          .nav::-webkit-scrollbar { display: none; }
+          .nav-item .nav-lbl { display: none; }
+          .brand-sub { display: block; max-width: 100%; }
+          .right { flex-wrap: nowrap; }
+        }
+        @media (max-width: 700px) {
+          .clock { display: none; }
+          .brand-name { font-size: calc(var(--fs-s) * 1.05); letter-spacing: 0.1em; }
         }
       `}</Style>
       </header>
@@ -326,13 +356,13 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
         /* pair selector: compact trigger + dropdown anchored to the TopBar's right */
         .pairmenu { position: relative; display: flex; align-items: center; }
         .pair-trigger {
-          display: inline-flex; align-items: center; gap: calc(var(--u) * 7);
-          background: rgba(10,20,35,0.85); border: 1px solid var(--stroke); color: var(--ink);
-          font-size: var(--fs-s); letter-spacing: 0.08em; font-family: "JetBrains Mono", monospace;
-          padding: calc(var(--u) * 5) calc(var(--u) * 9); cursor: pointer;
-          transition: border-color 0.16s ease, box-shadow 0.16s ease; white-space: nowrap;
+          display: inline-flex; align-items: center; gap: calc(var(--u) * 6);
+          background: rgba(20,29,42,0.8); border: 1px solid rgba(120,146,180,0.22); color: rgba(216,230,245,0.92);
+          font-size: var(--fs-s); letter-spacing: 0.07em; font-family: "JetBrains Mono", monospace;
+          padding: calc(var(--u) * 5) calc(var(--u) * 8); cursor: pointer;
+          transition: border-color 0.16s ease, background 0.16s ease; white-space: nowrap;
         }
-        .pair-trigger:hover, .pair-trigger.on { border-color: var(--cyan); box-shadow: 0 0 12px rgba(45,212,255,0.25); }
+        .pair-trigger:hover, .pair-trigger.on { border-color: rgba(88,172,202,0.5); background: rgba(88,172,202,0.07); }
         .pair-trigger b { color: var(--cyan); font-weight: 700; }
         .pt-dot { width: 7px; height: 7px; min-width: 7px; border-radius: 50%; display: inline-block; }
         .pt-price { color: var(--ink); }
@@ -343,8 +373,8 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
         .pair-pop {
           position: absolute; top: calc(100% + var(--u) * 6); right: 0; z-index: 40;
           width: max-content; max-width: min(92vw, calc(var(--u) * 720));
-          background: rgba(6,12,22,0.98); border: 1px solid var(--cyan);
-          box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 40) rgba(0,0,0,0.6), 0 0 24px rgba(45,212,255,0.15);
+          background: rgba(12,18,28,0.98); border: 1px solid rgba(88,172,202,0.4);
+          box-shadow: 0 calc(var(--u) * 8) calc(var(--u) * 30) rgba(0,0,0,0.55);
           display: flex; flex-direction: column; overflow: hidden;
           animation: pairIn 0.14s ease-out;
         }
@@ -361,10 +391,10 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
           padding: calc(var(--u) * 3) calc(var(--u) * 7); cursor: pointer;
           transition: all 0.16s ease; white-space: nowrap; flex: 0 0 auto;
         }
-        .cat-tab:hover { color: var(--ink); border-color: rgba(45,212,255,0.35); }
+        .cat-tab:hover { color: var(--ink); border-color: rgba(88,172,202,0.35); }
         .cat-tab.on {
-          color: #03130b; background: var(--cyan); border-color: var(--cyan);
-          box-shadow: 0 0 10px rgba(45,212,255,0.45); font-weight: 700;
+          color: #06150d; background: rgba(88,172,202,0.85); border-color: var(--cyan);
+          font-weight: 700;
         }
         .pair-list {
           display: flex; flex-wrap: wrap; gap: 1px; padding: calc(var(--u) * 6);
@@ -390,7 +420,7 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
           cursor: pointer; transition: all 0.16s ease;
         }
         .pair-pop .fav-btn:hover { color: var(--amber); border-color: var(--amber); }
-        .pair-pop .fav-btn.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 8px rgba(255,176,32,0.4); }
+        .pair-pop .fav-btn.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 8px rgba(220,163,71,0.4); }
         .pair-hint { padding: calc(var(--u) * 5) calc(var(--u) * 9); border-top: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.85); letter-spacing: 0.06em; }
         @media (max-width: 700px) {
           .pair-pop { position: fixed; left: calc(var(--u) * 8); right: calc(var(--u) * 8); top: auto; max-width: none; }
@@ -489,7 +519,7 @@ function SearchPalette({ onPick }: { onPick: (id: string) => void }) {
         }
         .srch {
           width: min(560px, 92vw); background: rgba(8,16,28,0.97);
-          border: 1px solid var(--cyan); box-shadow: 0 0 30px rgba(45,212,255,0.25);
+          border: 1px solid var(--cyan); box-shadow: 0 0 30px rgba(88,172,202,0.25);
           display: flex; flex-direction: column; overflow: hidden;
         }
         .srch input {
@@ -510,7 +540,7 @@ function SearchPalette({ onPick }: { onPick: (id: string) => void }) {
         .srch-item .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; }
         .srch-item .srch-id { color: var(--ink); font-weight: 700; letter-spacing: 0.08em; }
         .srch-item .srch-name { color: var(--dim); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .srch-item.on { background: rgba(45,212,255,0.12); }
+        .srch-item.on { background: rgba(88,172,202,0.12); }
         .srch-item.on .srch-id { color: var(--cyan); }
         .srch-empty { padding: calc(var(--u) * 14); color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-s); text-align: center; }
         .srch-hint {
@@ -560,7 +590,7 @@ export function Ticker() {
         .tick-item { cursor: pointer; padding: 0 calc(var(--u) * 4); }
         .tick-item b { color: var(--cyan); font-family: "JetBrains Mono", monospace; letter-spacing: 0.06em; }
         .tick-item.active b { color: var(--bull); }
-        .tick-item:hover { background: rgba(45,212,255,0.08); }
+        .tick-item:hover { background: rgba(88,172,202,0.08); }
         .dim { color: var(--dim); opacity: 0.7; }
       `}</Style>
     </div>
@@ -582,7 +612,7 @@ export function EfoToggle() {
           font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
           padding: calc(var(--u) * 5) calc(var(--u) * 8); cursor: pointer; letter-spacing: 0.08em;
         }
-        .eco.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 10px rgba(255,176,32,0.35); }
+        .eco.on { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 10px rgba(220,163,71,0.35); }
       `}</Style>
     </button>
   );

@@ -20,7 +20,7 @@ export function HeroStrip() {
   const crypto = asset === undefined || asset.caps.class === "CRYPTO";
   const open = asset?.session.open ?? true;
   const sessionLabel = crypto ? (asset?.session.label || "24/7") : open ? t("asset.session.open") : t("asset.session.closed");
-  const sessionColor = open ? "#19F58A" : "#FFB020";
+  const sessionColor = open ? "#45B584" : "#DCA347";
   // perp tag (spec §C4): PERP 24/7 · underlying market {open|closed}
   const perpTag = t("asset.perpTag", { s: open ? "open" : "closed" });
 

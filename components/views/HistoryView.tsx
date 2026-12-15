@@ -37,16 +37,16 @@ export function HistoryView() {
       grid: { vertLines: { color: "rgba(27,58,92,0.2)" }, horzLines: { color: "rgba(27,58,92,0.2)" } },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(45,212,255,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
-        horzLine: { color: "rgba(45,212,255,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
+        vertLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
+        horzLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
       },
       rightPriceScale: { borderColor: COLORS.stroke },
       timeScale: { borderColor: COLORS.stroke, timeVisible: true },
     });
     const area = chart.addAreaSeries({
       lineColor: COLORS.cyan,
-      topColor: "rgba(45,212,255,0.35)",
-      bottomColor: "rgba(45,212,255,0.02)",
+      topColor: "rgba(88,172,202,0.35)",
+      bottomColor: "rgba(88,172,202,0.02)",
       lineWidth: 2,
       priceLineColor: COLORS.amber,
     });

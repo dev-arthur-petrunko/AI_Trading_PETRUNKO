@@ -5,15 +5,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: "#050A12",
-        panel: "rgba(10,20,35,0.75)",
-        stroke: "#1B3A5C",
-        bull: "#19F58A",
-        bear: "#FF3B5C",
-        cyan: "#2DD4FF",
-        amber: "#FFB020",
-        ink: "#D8E6F5",
-        dim: "#6F8AA8",
+        bg: "#070C13",
+        panel: "rgba(16,23,34,0.75)",
+        stroke: "#273C53",
+        bull: "#45B584",
+        bear: "#D05D6C",
+        cyan: "#58ACCA",
+        amber: "#DCA347",
+        ink: "#C8D5E4",
+        dim: "#6E88A6",
       },
       fontFamily: {
         mono: ["JetBrains Mono", "IBM Plex Mono", "ui-monospace", "monospace"],

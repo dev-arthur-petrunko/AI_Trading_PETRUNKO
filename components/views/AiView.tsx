@@ -138,15 +138,15 @@ export function AiEnginePanel() {
 
 const aiEngCss = `
 .aieng { height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.stub { font-size: calc(var(--fs-xs) * 0.9); line-height: 1.6; color: var(--dim); border: 1px dashed rgba(45,212,255,0.45); padding: calc(var(--u) * 9); background: rgba(45,212,255,0.05); height: 100%; overflow: hidden; }
+.stub { font-size: calc(var(--fs-xs) * 0.9); line-height: 1.6; color: var(--dim); border: 1px dashed rgba(88,172,202,0.45); padding: calc(var(--u) * 9); background: rgba(88,172,202,0.05); height: 100%; overflow: hidden; }
 .stub-h { color: var(--cyan); letter-spacing: 0.14em; font-weight: 700; margin-bottom: calc(var(--u) * 6); }
 .stub p { margin: 0 0 calc(var(--u) * 5); }
 .stub b { color: var(--ink); font-weight: 600; }
 .vd { display: flex; flex-direction: column; gap: calc(var(--u) * 6); height: 100%; }
 .vd-top { display: flex; align-items: center; gap: calc(var(--u) * 8); }
 .vd-tag { font-size: var(--fs-m); font-weight: 700; border: 1px solid; padding: 0 calc(var(--u) * 8); letter-spacing: 0.1em; }
-.vd-tag.v-up { color: var(--bull); border-color: var(--bull); background: rgba(25,245,138,0.08); }
-.vd-tag.v-down { color: var(--bear); border-color: var(--bear); background: rgba(255,59,92,0.08); }
+.vd-tag.v-up { color: var(--bull); border-color: var(--bull); background: rgba(69,181,132,0.08); }
+.vd-tag.v-down { color: var(--bear); border-color: var(--bear); background: rgba(208,93,108,0.08); }
 .vd-tag.v-flat { color: var(--dim); border-color: var(--dim); }
 .vd-conf { color: var(--cy, var(--cyan)); font-size: var(--fs-s); }
 .vd-sum { font-size: var(--fs-s); line-height: 1.6; margin: 0; }
@@ -322,7 +322,7 @@ const aiCss = `
 .ai-monthly .tbl .h, .ai-monthly .tbl .r { grid-template-columns: 1.1fr 0.8fr 0.9fr 1.3fr 0.8fr; }
 .tbl .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.8); }
 .tbl .r { border-bottom: 1px solid rgba(27,58,92,0.35); font-variant-numeric: tabular-nums; }
-.tbl .r:hover { background: rgba(45,212,255,0.06); }
+.tbl .r:hover { background: rgba(88,172,202,0.06); }
 .tbl .empty { grid-column: 1 / -1; color: var(--dim); letter-spacing: 0.08em; padding: calc(var(--u) * 14); }
 @media (max-width: 1024px) {
   .ai { display: flex; flex-direction: column; }

@@ -15,7 +15,7 @@ import { fmtPct } from "@/lib/format";
  *    alpha *= 0.35 + 0.65·facing (the back half is dimmer → volume);
  *  - fresnel rim: the contour glows brighter than the centre;
  *  - dark fill #06101c (0.85) inside — the sphere reads as a body, not lines;
- *  - colour by latitude through HSL: top #2DD4FF, bottom #FFB020, equator #0B2540;
+ *  - colour by latitude through HSL: top #58ACCA, bottom #DCA347, equator #0B2540;
  *  - analog nodes (≤50): pulse, bigger the more similar; sparks (30) run along the
  *    net edges; top-3 callouts (Dec 2024 · 68% · +2.3%);
  *  - the core in the centre is ALWAYS visible (depthTest: false), colour by direction;
@@ -29,10 +29,10 @@ type Api = {
   dispose: () => void;
 };
 
-const DIR_UP = new THREE.Color("#19F58A");
-const DIR_DOWN = new THREE.Color("#FF3B5C");
-const DIR_FLAT = new THREE.Color("#2DD4FF");
-const AMBER = new THREE.Color("#FFB020");
+const DIR_UP = new THREE.Color("#45B584");
+const DIR_DOWN = new THREE.Color("#D05D6C");
+const DIR_FLAT = new THREE.Color("#58ACCA");
+const AMBER = new THREE.Color("#DCA347");
 
 /** Gimbal notches: every 5°, long ones every 30°.
  *  Rounding to 0.01 — Math.cos yields a different last bit in Node vs the browser,
@@ -50,7 +50,7 @@ const DIAL_TICKS = Array.from({ length: 72 }, (_, i) => {
       y1={R2(100 + Math.sin(a) * r0)}
       x2={R2(100 + Math.cos(a) * 97)}
       y2={R2(100 + Math.sin(a) * 97)}
-      stroke="rgba(45,212,255,0.65)"
+      stroke="rgba(88,172,202,0.65)"
       strokeWidth={long ? 1.6 : 0.7}
     />
   );
@@ -267,7 +267,7 @@ export function NeuralSphere() {
     disposables.push(fillBall.geometry, fillMat);
 
     // fresnel rim: thin glow along the contour (edge brighter than centre)
-    const rimUniforms = { uOpacity: { value: 0 }, uColor: { value: new THREE.Color("#2DD4FF") } };
+    const rimUniforms = { uOpacity: { value: 0 }, uColor: { value: new THREE.Color("#58ACCA") } };
     const rimMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -336,7 +336,7 @@ export function NeuralSphere() {
       const sm = new THREE.PointsMaterial({
         size: 0.032,
         map: tex,
-        color: 0x9beeff,
+        color: 0x88cadd,
         transparent: true,
         opacity: 0.95,
         depthWrite: false,
@@ -437,7 +437,7 @@ export function NeuralSphere() {
         }
         const tg = new THREE.BufferGeometry();
         tg.setAttribute("position", new THREE.Float32BufferAttribute(tpts, 3));
-        const tm = edgeFadeMat(0x2dd4ff, 0.4);
+        const tm = edgeFadeMat(0x58acca, 0.4);
         g.add(new THREE.LineSegments(tg, tm));
         disposables.push(tg, tm);
       }
@@ -680,7 +680,7 @@ export function NeuralSphere() {
       const bm = new THREE.PointsMaterial({
         size: 0.05,
         map: tex,
-        color: 0x2dd4ff,
+        color: 0x58acca,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -893,7 +893,7 @@ export function NeuralSphere() {
             const r = hh >= 30 ? a.r30d : hh >= 7 ? a.r7d : a.r1d;
             tipRef.current.innerHTML =
               `<b>${a.label}</b><br/>${t("tl.sim")} ${(a.sim * 100).toFixed(0)}%<br/>` +
-              `${t("sph.through", { n: hh })} <span style="color:${r >= 0 ? "#19F58A" : "#FF3B5C"}">${fmtPct(r, 1)}</span>`;
+              `${t("sph.through", { n: hh })} <span style="color:${r >= 0 ? "#45B584" : "#D05D6C"}">${fmtPct(r, 1)}</span>`;
             const v = hits[0].point.clone().project(camera);
             const x = (v.x * 0.5 + 0.5) * w;
             const y = (-v.y * 0.5 + 0.5) * h;
@@ -1009,11 +1009,11 @@ export function NeuralSphere() {
         <div className="callout mono" ref={(el) => { calloutRefs.current[2] = el; }} />
       </div>
       <svg className="dial" viewBox="0 0 200 200" aria-hidden>
-        <circle cx="100" cy="100" r="97" fill="none" stroke="rgba(45,212,255,0.4)" strokeWidth="1" />
-        <circle cx="100" cy="100" r="74" fill="none" stroke="rgba(45,212,255,0.16)" strokeWidth="0.6" strokeDasharray="2 5" />
+        <circle cx="100" cy="100" r="97" fill="none" stroke="rgba(88,172,202,0.4)" strokeWidth="1" />
+        <circle cx="100" cy="100" r="74" fill="none" stroke="rgba(88,172,202,0.16)" strokeWidth="0.6" strokeDasharray="2 5" />
         {DIAL_TICKS}
         {DIAL_LABELS.map(([txt, x, y]) => (
-          <text key={txt} x={x} y={y} textAnchor="middle" fill="rgba(45,212,255,0.75)" fontSize="8" fontFamily="JetBrains Mono, monospace">{txt}</text>
+          <text key={txt} x={x} y={y} textAnchor="middle" fill="rgba(88,172,202,0.75)" fontSize="8" fontFamily="JetBrains Mono, monospace">{txt}</text>
         ))}
       </svg>
       <div className="tip mono" ref={tipRef} />
@@ -1085,7 +1085,7 @@ const sphereCss = `
   padding: calc(var(--u) * 7) calc(var(--u) * 9);
   font-size: var(--fs-xs); line-height: 1.55; color: var(--ink);
   opacity: 0; transition: opacity 0.15s; white-space: nowrap;
-  box-shadow: 0 0 16px rgba(45,212,255,0.3);
+  box-shadow: 0 0 16px rgba(88,172,202,0.3);
 }
 .tip b { color: var(--cyan); letter-spacing: 0.08em; }
 .pole { position: absolute; display: flex; align-items: baseline; gap: calc(var(--u) * 8); font-family: "Orbitron", sans-serif; pointer-events: none; z-index: 2; }
