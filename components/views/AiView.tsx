@@ -294,7 +294,7 @@ function HourlyChart({ rows, t }: { rows: Snapshot[]; t: (k: any, ...a: any[]) =
       </div>
       <Style>{`
         .hchart { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: calc(var(--u) * 5); }
-        .hc-svg { flex: 1; min-height: 0; width: 100%; background: rgba(5,10,18,0.5); border: 1px solid rgba(27,58,92,0.55); }
+        .hc-svg { flex: 1; min-height: 0; width: 100%; background: rgba(7,12,19,0.5); border: 1px solid rgba(39,60,83,0.55); }
         .hc-note { font-size: calc(var(--fs-xs) * 0.82); flex: 0 0 auto; }
         .empty { color: var(--dim); font-size: var(--fs-xs); display: flex; align-items: center; justify-content: center; height: 100%; letter-spacing: 0.08em; }
       `}</Style>
@@ -320,8 +320,8 @@ const aiCss = `
 .tbl { height: 100%; overflow: auto; font-size: calc(var(--fs-xs) * 0.9); }
 .tbl .h, .tbl .r { display: grid; grid-template-columns: 1.1fr 0.7fr 0.9fr 0.9fr 1.3fr 0.8fr; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 14); align-items: center; }
 .ai-monthly .tbl .h, .ai-monthly .tbl .r { grid-template-columns: 1.1fr 0.8fr 0.9fr 1.3fr 0.8fr; }
-.tbl .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(5,10,18,0.95); border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.8); }
-.tbl .r { border-bottom: 1px solid rgba(27,58,92,0.35); font-variant-numeric: tabular-nums; }
+.tbl .h { color: var(--dim); letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(7,12,19,0.95); border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.8); }
+.tbl .r { border-bottom: 1px solid rgba(39,60,83,0.35); font-variant-numeric: tabular-nums; }
 .tbl .r:hover { background: rgba(88,172,202,0.06); }
 .tbl .empty { grid-column: 1 / -1; color: var(--dim); letter-spacing: 0.08em; padding: calc(var(--u) * 14); }
 @media (max-width: 1024px) {

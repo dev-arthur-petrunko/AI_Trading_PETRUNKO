@@ -166,34 +166,34 @@ export function ForecastFan() {
         .probs i { font-style: normal; color: var(--dim); font-size: calc(var(--fs-xs) * 0.72); letter-spacing: 0.05em; }
         .probs b { font-variant-numeric: tabular-nums; }
         .fan-row { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
-        .fan-plot { position: relative; flex: 1; min-height: 0; background: rgba(5,10,18,0.5); border: 1px solid rgba(27,58,92,0.55); }
+        .fan-plot { position: relative; flex: 1; min-height: 0; background: rgba(7,12,19,0.5); border: 1px solid rgba(39,60,83,0.55); }
         .fan-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
         .lbl-cur {
           position: absolute; left: 4px; transform: translateY(-50%);
-          background: rgba(5,10,18,0.9); border: 1px solid var(--cyan); color: var(--cyan);
+          background: rgba(7,12,19,0.9); border: 1px solid var(--cyan); color: var(--cyan);
           padding: 0 calc(var(--u) * 5); font-size: calc(var(--fs-xs) * 0.78);
           font-variant-numeric: tabular-nums;
         }
         .lbl-zero {
           position: absolute; right: 4px; transform: translateY(-50%);
-          color: var(--dim); font-size: calc(var(--fs-xs) * 0.7); background: rgba(5,10,18,0.8);
+          color: var(--dim); font-size: calc(var(--fs-xs) * 0.7); background: rgba(7,12,19,0.8);
           padding: 0 calc(var(--u) * 4);
         }
         .lbl-ends { position: absolute; inset: 0; pointer-events: none; }
         .lbl-ends span {
           position: absolute; right: 6px; transform: translateY(-50%);
-          background: rgba(5,10,18,0.9); border: 1px solid var(--stroke);
+          background: rgba(7,12,19,0.9); border: 1px solid var(--stroke);
           padding: 0 calc(var(--u) * 5); font-size: calc(var(--fs-xs) * 0.74);
           font-variant-numeric: tabular-nums; white-space: nowrap;
         }
-        .lbl-ends .med { color: var(--ink); border-color: rgba(216,230,245,0.5); font-weight: 700; }
+        .lbl-ends .med { color: var(--ink); border-color: rgba(200,213,228,0.5); font-weight: 700; }
         .lbl-ends .cy { color: var(--cyan); }
         .fan-legend { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 9); font-size: calc(var(--fs-xs) * 0.74); color: var(--dim); flex: 0 0 auto; }
         .fan-legend .sw { display: inline-block; width: calc(var(--u) * 12); height: calc(var(--u) * 5); margin-right: calc(var(--u) * 4); vertical-align: middle; }
         .fan-chips { display: flex; align-items: center; gap: calc(var(--u) * 5); flex: 0 0 auto; }
-        .hz { background: rgba(10,20,35,0.8); border: 1px solid var(--stroke); color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.85); padding: calc(var(--u) * 3) calc(var(--u) * 8); cursor: pointer; }
+        .hz { background: rgba(16,23,34,0.8); border: 1px solid var(--stroke); color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.85); padding: calc(var(--u) * 3) calc(var(--u) * 8); cursor: pointer; }
         .hz:hover { color: var(--ink); border-color: var(--cyan); }
-        .hz.on { color: #03130b; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+        .hz.on { color: var(--ink); background: rgba(88,172,202,0.14); border-color: rgba(88,172,202,0.55); font-weight: 700; }
         .fan-note { font-size: calc(var(--fs-xs) * 0.74); letter-spacing: 0.04em; text-align: right; }
         @media (max-width: 1024px) {
           .fan-title { white-space: normal; }

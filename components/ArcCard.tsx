@@ -55,7 +55,7 @@ export function ArcCard({
       <Style>{`
         .mc-sat {
           position: relative; display: flex; min-width: 0; min-height: calc(var(--u) * 84);
-          background: rgba(5,10,18,0.55); border: 1px solid rgba(27,58,92,0.7);
+          background: rgba(7,12,19,0.55); border: 1px solid rgba(39,60,83,0.7);
           backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
           transition: transform 0.3s ease, border-radius 0.3s ease, box-shadow 0.25s ease;
           cursor: default;

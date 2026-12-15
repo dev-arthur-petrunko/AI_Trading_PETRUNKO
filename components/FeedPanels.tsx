@@ -55,7 +55,7 @@ export function LiveFeed({ max = 12 }: { max?: number }) {
       <Style>{`
         .feed { display: flex; flex-direction: column; gap: calc(var(--u) * 4); height: 100%; overflow: hidden; }
         .feed-hd { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4) calc(var(--u) * 9); font-size: calc(var(--fs-xs) * 0.98);
-          letter-spacing: 0.08em; border-bottom: 1px dashed rgba(27,58,92,0.7); padding-bottom: calc(var(--u) * 3); }
+          letter-spacing: 0.08em; border-bottom: 1px dashed rgba(39,60,83,0.7); padding-bottom: calc(var(--u) * 3); }
         .empty { color: var(--dim); font-size: var(--fs-xs); letter-spacing: 0.1em; }
       `}</Style>
     </div>

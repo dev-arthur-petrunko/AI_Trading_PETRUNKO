@@ -92,13 +92,13 @@ const latColor = (() => {
     if (t < 0.5) {
       const k = t * 2;
       h = (36 + (213 - 36) * k) / 360; // amber → dark blue through the wheel
-      s = 1 + (0.74 - 1) * k;
+      s = 0.68 + (0.55 - 0.68) * k;    // matte: ~45% less saturation (was 1 → 0.74)
       l = 0.56 + (0.14 - 0.56) * k;
     } else {
       const k = (t - 0.5) * 2;
       h = (213 + (195 - 213) * k) / 360; // dark blue → cyan
-      s = 0.74 + (1 - 0.74) * k;
-      l = 0.14 + (0.58 - 0.14) * k;
+      s = 0.55 + (0.52 - 0.55) * k;
+      l = 0.14 + (0.57 - 0.14) * k;
     }
     c.setHSL(h, s, l);
     return c;
@@ -1058,7 +1058,7 @@ const sphereCss = `
   transform: translate(-9999px, -9999px);
   font-size: calc(var(--fs-xs) * 0.92); letter-spacing: 0.06em;
   padding: calc(var(--u) * 2) calc(var(--u) * 6);
-  background: rgba(5,10,18,0.78); border: 1px solid currentColor;
+  background: rgba(7,12,19,0.78); border: 1px solid currentColor;
   white-space: nowrap; transition: opacity 0.3s ease;
   text-shadow: 0 0 calc(var(--u) * 6) rgba(0,0,0,0.9);
 }
@@ -1081,7 +1081,7 @@ const sphereCss = `
 @keyframes dialSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 .tip {
   position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
-  background: rgba(5,10,18,0.95); border: 1px solid var(--cyan);
+  background: rgba(7,12,19,0.95); border: 1px solid var(--cyan);
   padding: calc(var(--u) * 7) calc(var(--u) * 9);
   font-size: var(--fs-xs); line-height: 1.55; color: var(--ink);
   opacity: 0; transition: opacity 0.15s; white-space: nowrap;
@@ -1111,7 +1111,7 @@ const sphereCss = `
   bottom: calc(var(--u) * 4); text-align: center; z-index: 2;
   font-size: calc(var(--fs-xs) * 0.95); color: var(--dim);
   letter-spacing: 0.04em; line-height: 1.5;
-  background: linear-gradient(90deg, transparent, rgba(5,10,18,0.85) 15%, rgba(5,10,18,0.85) 85%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(7,12,19,0.85) 15%, rgba(7,12,19,0.85) 85%, transparent);
   padding: calc(var(--u) * 4) 0; pointer-events: none;
 }
 .recv-badge { position: static; }

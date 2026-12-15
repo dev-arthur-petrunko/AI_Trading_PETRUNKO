@@ -352,7 +352,7 @@ function Content() {
           margin: 0; font-size: var(--fs-s); letter-spacing: 0.28em; color: var(--dim);
           text-transform: uppercase; white-space: nowrap;
         }
-        .sec-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(27,58,92,0.7), transparent); }
+        .sec-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(39,60,83,0.7), transparent); }
         /* the ↓ arrow under HERO pulses softly (§A) */
         .more {
           align-self: center; display: inline-flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3);
@@ -364,7 +364,7 @@ function Content() {
         .more:hover { color: var(--cyan); }
         @keyframes morePulse {
           0%, 100% { transform: translateY(0); opacity: 0.7; text-shadow: 0 0 6px rgba(88,172,202,0.3); }
-          50% { transform: translateY(6px); opacity: 1; text-shadow: 0 0 16px rgba(88,172,202,0.8); }
+          50% { transform: translateY(6px); opacity: 1; text-shadow: 0 0 10px rgba(88,172,202,0.4); }
         }
         @media (prefers-reduced-motion: reduce) { .more .arr { animation: none; opacity: 1; } }
         @media (max-width: 699px) {
@@ -394,7 +394,7 @@ function FooterLine() {
         .foot {
           display: flex; align-items: center; gap: calc(var(--u) * 14);
           padding: calc(var(--u) * 6) calc(var(--u) * 12);
-          border-top: 1px solid rgba(27,58,92,0.6);
+          border-top: 1px solid rgba(39,60,83,0.6);
           font-size: var(--fs-xs); flex: 0 0 auto;
         }
         .foot .foot-disc { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: 0; }

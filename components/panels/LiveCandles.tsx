@@ -36,13 +36,13 @@ export function LiveCandles({ compact = false }: { compact?: boolean }) {
         fontSize: 10,
       },
       grid: {
-        vertLines: { color: "rgba(27,58,92,0.25)" },
-        horzLines: { color: "rgba(27,58,92,0.25)" },
+        vertLines: { color: "rgba(39,60,83,0.25)" },
+        horzLines: { color: "rgba(39,60,83,0.25)" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
-        horzLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#1B3A5C" },
+        vertLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#273C53" },
+        horzLine: { color: "rgba(88,172,202,0.4)", width: 1, style: 3, labelBackgroundColor: "#273C53" },
       },
       rightPriceScale: { borderColor: COLORS.stroke, scaleMargins: { top: 0.12, bottom: 0.14 } }, // price axis keeps default width; rightOffset below reserves label space (Exercise D)
       timeScale: {
@@ -131,12 +131,12 @@ export function LiveCandles({ compact = false }: { compact?: boolean }) {
         .candles-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
         .tf-bar { display: flex; gap: calc(var(--u) * 4); align-items: center; flex: 0 0 auto; margin-bottom: calc(var(--u) * 4); }
         .tf-btn {
-          background: rgba(10,20,35,0.8); border: 1px solid var(--stroke); color: var(--dim);
+          background: rgba(16,23,34,0.8); border: 1px solid var(--stroke); color: var(--dim);
           font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.9);
           padding: calc(var(--u) * 3) calc(var(--u) * 8); cursor: pointer; transition: all 0.15s;
         }
         .tf-btn:hover { color: var(--ink); border-color: var(--cyan); }
-        .tf-btn.on { color: #03130b; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+        .tf-btn.on { color: var(--ink); background: rgba(88,172,202,0.14); border-color: rgba(88,172,202,0.55); font-weight: 700; }
         .grow { flex: 1; }
         .cnt { font-size: calc(var(--fs-xs) * 0.85); color: var(--dim); }
         .chart { flex: 1; min-height: 0; }

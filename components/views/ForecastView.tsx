@@ -179,7 +179,7 @@ export function ForecastView() {
         .fc-risk { grid-column: span 4; }
         .fc-fan { grid-column: span 12; }
         .probs { display: flex; flex-direction: column; gap: calc(var(--u) * 6); height: 100%; }
-        .split { display: flex; height: calc(var(--u) * 24); background: rgba(5,10,18,0.6); border: 1px solid var(--stroke); overflow: hidden; }
+        .split { display: flex; height: calc(var(--u) * 24); background: rgba(7,12,19,0.6); border: 1px solid var(--stroke); overflow: hidden; }
         .seg { display: flex; align-items: center; justify-content: center; font-family: "JetBrains Mono", monospace; font-size: calc(var(--fs-xs) * 0.9); transition: width 0.7s ease; overflow: hidden; }
         .big { font-size: var(--fs-xl); font-weight: 700; }
         .meta { font-size: var(--fs-s); color: var(--ink); line-height: 1.6; }
@@ -190,23 +190,23 @@ export function ForecastView() {
         .wtop { display: flex; justify-content: space-between; font-size: calc(var(--fs-xs) * 0.88); gap: calc(var(--u) * 8); }
         .wtop .lbl { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .wtop .vals { display: flex; gap: calc(var(--u) * 8); flex: 0 0 auto; }
-        .wbar { height: calc(var(--u) * 6); background: rgba(27,58,92,0.35); }
+        .wbar { height: calc(var(--u) * 6); background: rgba(39,60,83,0.35); }
         .wfill { height: 100%; transition: width 0.7s ease; }
         .wnote { font-size: calc(var(--fs-xs) * 0.84); margin-top: auto; line-height: 1.5; }
         .hz { height: 100%; display: flex; flex-direction: column; font-size: var(--fs-xs); }
         .hz table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
         .hz th { color: var(--dim); text-align: left; font-weight: 400; letter-spacing: 0.08em; padding: calc(var(--u) * 4) 0; border-bottom: 1px solid var(--stroke); font-size: calc(var(--fs-xs) * 0.82); }
-        .hz td { padding: calc(var(--u) * 5) 0; border-bottom: 1px solid rgba(27,58,92,0.35); }
+        .hz td { padding: calc(var(--u) * 5) 0; border-bottom: 1px solid rgba(39,60,83,0.35); }
         .note { margin-top: auto; font-size: calc(var(--fs-xs) * 0.84); line-height: 1.5; padding-top: calc(var(--u) * 6); }
         /* trading-calendar footnote (spec §C3) */
         .cal-note { font-size: calc(var(--fs-xs) * 0.84); letter-spacing: 0.06em; padding-top: calc(var(--u) * 6); }
         .risk { display: flex; flex-direction: column; gap: calc(var(--u) * 7); font-size: var(--fs-xs); }
-        .risk .rr { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: calc(var(--u) * 6); align-items: center; border-bottom: 1px dashed rgba(27,58,92,0.55); padding-bottom: calc(var(--u) * 5); }
+        .risk .rr { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: calc(var(--u) * 6); align-items: center; border-bottom: 1px dashed rgba(39,60,83,0.55); padding-bottom: calc(var(--u) * 5); }
         .risk .rn { color: var(--dim); letter-spacing: 0.06em; }
         .risk .rv { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
         .risk .rs { text-align: right; color: var(--dim); font-size: calc(var(--fs-xs) * 0.84); }
         .dist { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-        .dist-svg { flex: 1; min-height: 0; width: 100%; background: rgba(5,10,18,0.5); border: 1px solid rgba(27,58,92,0.55); }
+        .dist-svg { flex: 1; min-height: 0; width: 100%; background: rgba(7,12,19,0.5); border: 1px solid rgba(39,60,83,0.55); }
         .dist-note { font-size: calc(var(--fs-xs) * 0.8); color: var(--dim); margin-top: calc(var(--u) * 5); letter-spacing: 0.04em; }
         @media (max-width: 1024px) {
           .fc { display: flex; flex-direction: column; }
@@ -221,7 +221,7 @@ function Seg({ v, color, label }: { v: number; color: string; label: string }) {
   return (
     <div
       className="seg"
-      style={{ width: `${v * 100}%`, background: `${color}33`, color, borderRight: "1px solid rgba(5,10,18,0.8)" }}
+      style={{ width: `${v * 100}%`, background: `${color}33`, color, borderRight: "1px solid rgba(7,12,19,0.8)" }}
     >
       {v > 0.09 ? `${label} ${(v * 100).toFixed(0)}%` : ""}
     </div>

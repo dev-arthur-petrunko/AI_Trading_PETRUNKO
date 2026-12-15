@@ -79,7 +79,7 @@ export const COLORS = {
   bear: "#D05D6C",
   cyan: "#58ACCA",
   amber: "#DCA347",
-  ink: "#D8E6F5",
-  dim: "#6F8AA8",
-  stroke: "#1B3A5C",
+  ink: "#C8D5E4",
+  dim: "#6E88A6",
+  stroke: "#273C53",
 } as const;

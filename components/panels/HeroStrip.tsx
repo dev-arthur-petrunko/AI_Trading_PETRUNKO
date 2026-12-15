@@ -76,7 +76,7 @@ export function HeroStrip() {
         .hstrip {
           display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap;
           gap: calc(var(--u) * 14); padding: calc(var(--u) * 6) calc(var(--u) * 12);
-          border-top: 1px solid rgba(27,58,92,0.5); border-bottom: 1px solid rgba(27,58,92,0.5);
+          border-top: 1px solid rgba(39,60,83,0.5); border-bottom: 1px solid rgba(39,60,83,0.5);
           font-size: var(--fs-s); letter-spacing: 0.06em;
         }
         .hstrip .sym { font-size: var(--fs-m); font-weight: 700; letter-spacing: 0.14em; }
@@ -92,7 +92,7 @@ export function HeroStrip() {
         }
         .hstrip .sess-tag {
           font-size: calc(var(--fs-xs) * 0.9); letter-spacing: 0.06em;
-          border-bottom: 1px dashed rgba(27,58,92,0.7); cursor: help;
+          border-bottom: 1px dashed rgba(39,60,83,0.7); cursor: help;
         }
         .hstrip .src { font-size: var(--fs-xs); letter-spacing: 0.1em; }
         @container (max-width: 0px) { .hstrip { justify-content: flex-start; } }

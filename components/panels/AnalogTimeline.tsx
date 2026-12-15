@@ -89,7 +89,7 @@ export function AnalogTimeline() {
               y={90 - b.h}
               width={b.w}
               height={b.h}
-              fill={b.sim > 0 ? "url(#barGrad)" : "rgba(27,58,92,0.55)"}
+              fill={b.sim > 0 ? "url(#barGrad)" : "rgba(39,60,83,0.55)"}
               opacity={b.sim > 0 ? 0.35 + b.sim * 0.65 : 0.5}
               className={b.sim > 0 ? "hit" : ""}
               onClick={() => b.analog && setPicked(b.analog)}
@@ -173,7 +173,7 @@ export function AnalogTimeline() {
         .axis span:nth-child(2) { text-align: center; }
         .axis span:nth-child(3) { text-align: right; }
         /* headline analog stats — real counts from the fetched list */
-        .atl-stats { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 4) calc(var(--u) * 10); font-size: calc(var(--fs-xs) * 1.05); border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 4); }
+        .atl-stats { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 4) calc(var(--u) * 10); font-size: calc(var(--fs-xs) * 1.05); border-top: 1px dashed rgba(39,60,83,0.9); padding-top: calc(var(--u) * 4); }
         .atl-stats span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 4); min-width: 0; }
         .atl-stats i { font-style: normal; letter-spacing: 0.05em; white-space: nowrap; text-transform: uppercase; }
         .atl-stats b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -183,11 +183,11 @@ export function AnalogTimeline() {
           .atl-stats span { flex-direction: column; align-items: flex-start; gap: 0; }
           .atl-stats span:last-child { grid-column: 1 / -1; }
         }
-        .overlay-box { flex: 0 0 auto; border-top: 1px dashed rgba(27,58,92,0.9); padding-top: calc(var(--u) * 5); }
+        .overlay-box { flex: 0 0 auto; border-top: 1px dashed rgba(39,60,83,0.9); padding-top: calc(var(--u) * 5); }
         .ov-head { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4) calc(var(--u) * 10); align-items: center; font-size: var(--fs-xs); letter-spacing: 0.08em; }
         .ov-head .x { margin-left: auto; background: none; border: 1px solid var(--stroke); color: var(--dim); cursor: pointer; font-size: 10px; padding: 1px 6px; }
         .ov-head .x:hover { color: var(--bear); border-color: var(--bear); }
-        .ov-svg { width: 100%; height: calc(var(--u) * 90); margin-top: calc(var(--u) * 5); background: rgba(5,10,18,0.5); }
+        .ov-svg { width: 100%; height: calc(var(--u) * 90); margin-top: calc(var(--u) * 5); background: rgba(7,12,19,0.5); }
         .ov-legend { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 12); font-size: calc(var(--fs-xs) * 0.95); }
         .ov-legend i { display: inline-block; width: calc(var(--u) * 10); height: 3px; margin-right: 5px; vertical-align: middle; }
       `}</Style>

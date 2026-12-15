@@ -168,41 +168,41 @@ export function TopBar() {
         .brand-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
         .brand-name {
           font-size: var(--fs-m); letter-spacing: 0.16em; font-weight: 700; white-space: nowrap;
-          color: rgba(216,230,245,0.92); text-shadow: none;
+          color: rgba(200,213,228,0.92); text-shadow: none;
         }
         .brand-sub {
-          font-size: max(8px, calc(var(--u) * 9)); letter-spacing: 0.1em; color: rgba(140,164,196,0.75);
+          font-size: max(8px, calc(var(--u) * 9)); letter-spacing: 0.1em; color: rgba(110,136,166,0.75);
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--u) * 420);
         }
         .nav { display: flex; gap: 0; flex: 1 1 auto; min-width: 0; justify-content: center; }
         .nav-item {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 5);
-          background: transparent; border: 1px solid transparent; color: rgba(140,164,196,0.85);
+          background: transparent; border: 1px solid transparent; color: rgba(110,136,166,0.85);
           font-family: "Rajdhani", sans-serif; font-weight: 600;
           font-size: var(--fs-s); letter-spacing: 0.1em; text-transform: uppercase;
           padding: calc(var(--u) * 5) calc(var(--u) * 7); cursor: pointer;
           transition: color .16s ease, background .16s ease, border-color .16s ease; white-space: nowrap;
         }
-        .nav-item:hover { color: rgba(216,230,245,0.95); border-color: rgba(120,146,180,0.3); }
+        .nav-item:hover { color: rgba(200,213,228,0.95); border-color: rgba(120,146,180,0.3); }
         .nav-item.on {
-          color: rgba(216,230,245,0.98); background: rgba(88,172,202,0.1);
+          color: rgba(200,213,228,0.98); background: rgba(88,172,202,0.1);
           border-color: rgba(88,172,202,0.32); font-weight: 700;
         }
         .nav-ico { font-size: calc(var(--fs-s) * 1.05); opacity: 0.95; }
         /* right cluster: shrink, never wrap the bar */
         .right { display: flex; align-items: center; gap: calc(var(--u) * 7); flex: 0 0 auto; min-width: 0; }
         .clock { font-size: var(--fs-xs); color: rgba(88,172,202,0.8); letter-spacing: 0.06em; white-space: nowrap; }
-        .lat { font-size: var(--fs-xs); color: rgba(140,164,196,0.7); white-space: nowrap; }
+        .lat { font-size: var(--fs-xs); color: rgba(110,136,166,0.7); white-space: nowrap; }
         .src { display: flex; gap: 3px; }
         .src-btn {
           display: inline-flex; align-items: center; gap: 4px;
-          background: rgba(20,29,42,0.75); border: 1px solid rgba(120,146,180,0.2); color: rgba(140,164,196,0.8);
+          background: rgba(20,29,42,0.75); border: 1px solid rgba(120,146,180,0.2); color: rgba(110,136,166,0.8);
           font-family: "JetBrains Mono", monospace; font-size: max(8px, calc(var(--fs-xs) * 0.9));
           padding: calc(var(--u) * 4) calc(var(--u) * 6); cursor: pointer;
           letter-spacing: 0.06em; transition: all .16s; white-space: nowrap;
         }
-        .src-btn:hover { color: rgba(216,230,245,0.95); border-color: rgba(88,172,202,0.4); }
-        .src-btn.on { color: rgba(216,230,245,0.95); border-color: rgba(88,172,202,0.45); background: rgba(88,172,202,0.1); }
+        .src-btn:hover { color: rgba(200,213,228,0.95); border-color: rgba(88,172,202,0.4); }
+        .src-btn.on { color: rgba(200,213,228,0.95); border-color: rgba(88,172,202,0.45); background: rgba(88,172,202,0.1); }
         .src-dot { width: 5px; height: 5px; min-width: 5px; min-height: 5px; border-radius: 50%; display: inline-block; }
         /* --- adaptive: drop words, keep icons (bar never overflows) --- */
         @media (max-width: 1599px) {
@@ -357,7 +357,7 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
         .pairmenu { position: relative; display: flex; align-items: center; }
         .pair-trigger {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 6);
-          background: rgba(20,29,42,0.8); border: 1px solid rgba(120,146,180,0.22); color: rgba(216,230,245,0.92);
+          background: rgba(20,29,42,0.8); border: 1px solid rgba(120,146,180,0.22); color: rgba(200,213,228,0.92);
           font-size: var(--fs-s); letter-spacing: 0.07em; font-family: "JetBrains Mono", monospace;
           padding: calc(var(--u) * 5) calc(var(--u) * 8); cursor: pointer;
           transition: border-color 0.16s ease, background 0.16s ease; white-space: nowrap;
@@ -393,7 +393,7 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
         }
         .cat-tab:hover { color: var(--ink); border-color: rgba(88,172,202,0.35); }
         .cat-tab.on {
-          color: #06150d; background: rgba(88,172,202,0.85); border-color: var(--cyan);
+          color: var(--ink); background: rgba(88,172,202,0.14); border-color: rgba(88,172,202,0.55);
           font-weight: 700;
         }
         .pair-list {
@@ -402,20 +402,20 @@ function PairMenu({ symbol, statPrice, pup }: { symbol: string; statPrice?: numb
         }
         .pair-row {
           display: inline-flex; align-items: center; gap: calc(var(--u) * 7);
-          flex: 0 1 auto; background: rgba(10,20,35,0.7); border: 1px solid var(--stroke);
+          flex: 0 1 auto; background: rgba(16,23,34,0.7); border: 1px solid var(--stroke);
           color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
           padding: calc(var(--u) * 5) calc(var(--u) * 9); cursor: pointer;
           letter-spacing: 0.06em; transition: all 0.15s ease;
         }
         .pair-row:hover { border-color: var(--cyan); color: var(--ink); transform: translateY(-1px); }
-        .pair-row.on { color: #03130b; background: var(--bull); border-color: var(--bull); font-weight: 700; }
+        .pair-row.on { color: var(--ink); background: rgba(69,181,132,0.14); border-color: rgba(69,181,132,0.55); font-weight: 700; }
         .pair-row .pr-sym { color: inherit; font-weight: 700; }
         .pair-row .pr-name { max-width: calc(var(--u) * 160); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--fs-xs) * 0.9); }
         .pair-row .pr-price { color: inherit; }
         .pair-row .pr-chg { font-size: calc(var(--fs-xs) * 0.92); }
         .pair-row .cls-dot { width: 6px; height: 6px; min-width: 6px; display: inline-block; }
         .pair-pop .fav-btn {
-          border: 1px solid var(--stroke); background: rgba(10,20,35,0.7); color: var(--dim);
+          border: 1px solid var(--stroke); background: rgba(16,23,34,0.7); color: var(--dim);
           font-size: var(--fs-xs); line-height: 1; padding: calc(var(--u) * 5) calc(var(--u) * 7);
           cursor: pointer; transition: all 0.16s ease;
         }
@@ -533,7 +533,7 @@ function SearchPalette({ onPick }: { onPick: (id: string) => void }) {
         .srch-item {
           display: flex; align-items: center; gap: calc(var(--u) * 8);
           width: 100%; text-align: left; background: transparent; border: 0;
-          border-bottom: 1px solid rgba(27,58,92,0.35);
+          border-bottom: 1px solid rgba(39,60,83,0.35);
           padding: calc(var(--u) * 7) calc(var(--u) * 14); cursor: pointer;
           color: var(--dim); font-family: "JetBrains Mono", monospace; font-size: var(--fs-s);
         }
@@ -608,7 +608,7 @@ export function EfoToggle() {
       {eco || reduced ? "◼" : "◻"} {t("eco")}
       <Style>{`
         .eco {
-          background: rgba(10,20,35,0.8); border: 1px solid var(--stroke); color: var(--dim);
+          background: rgba(16,23,34,0.8); border: 1px solid var(--stroke); color: var(--dim);
           font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs);
           padding: calc(var(--u) * 5) calc(var(--u) * 8); cursor: pointer; letter-spacing: 0.08em;
         }

@@ -56,10 +56,10 @@ export function AboutView() {
         ol, ul { margin: 0; padding-left: calc(var(--u) * 18); }
         li { margin-bottom: calc(var(--u) * 4); }
         b { color: var(--amber); font-weight: 600; }
-        .status { display: flex; flex-direction: column; gap: calc(var(--u) * 5); font-size: var(--fs-s); border: 1px solid var(--stroke); padding: calc(var(--u) * 10); background: rgba(5,10,18,0.5); }
+        .status { display: flex; flex-direction: column; gap: calc(var(--u) * 5); font-size: var(--fs-s); border: 1px solid var(--stroke); padding: calc(var(--u) * 10); background: rgba(7,12,19,0.5); }
         .status .dim, .status .cy, .status .bull, .status .bear, .status .amber { letter-spacing: 0.04em; }
         .efo { margin-top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); }
-        .disc-foot { padding-top: calc(var(--u) * 8); border-top: 1px dashed rgba(27,58,92,0.7); margin-top: calc(var(--u) * 8); }
+        .disc-foot { padding-top: calc(var(--u) * 8); border-top: 1px dashed rgba(39,60,83,0.7); margin-top: calc(var(--u) * 8); }
         @media (max-width: 1024px) { .cols { grid-template-columns: 1fr; } }
       `}</Style>
     </div>

@@ -144,7 +144,7 @@ export function OrderBook() {
         .imb { flex: 0 0 auto; }
         .imb-bar { position: relative; height: calc(var(--u) * 7); background: rgba(208,93,108,0.2); overflow: hidden; }
         .imb-bid { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(69,181,132,0.35); border-right: 2px solid var(--bull); transition: width 0.6s ease; }
-        .imb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(216,230,245,0.5); }
+        .imb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(200,213,228,0.5); }
         .imb-lbl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(var(--u) * 2) calc(var(--u) * 5); font-size: calc(var(--fs-xs) * 1.04); margin-top: calc(var(--u) * 2); letter-spacing: 0.06em; }
         .ob-meta { display: flex; justify-content: space-between; gap: calc(var(--u) * 6); flex-wrap: wrap; font-size: calc(var(--fs-xs) * 0.96); margin-top: calc(var(--u) * 3); letter-spacing: 0.04em; }
         .ob-meta span { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 5); min-width: 0; }
@@ -159,7 +159,7 @@ export function OrderBook() {
         @keyframes wallPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
         .lvl .px, .lvl .qty { position: relative; z-index: 1; }
         .lvl .qty { color: var(--ink); font-variant-numeric: tabular-nums; }
-        .mid { display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; font-size: calc(var(--fs-s) * 1.08); color: var(--cyan); letter-spacing: 0.08em; border-top: 1px dashed rgba(27,58,92,0.8); padding-top: calc(var(--u) * 2); }
+        .mid { display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; font-size: calc(var(--fs-s) * 1.08); color: var(--cyan); letter-spacing: 0.08em; border-top: 1px dashed rgba(39,60,83,0.8); padding-top: calc(var(--u) * 2); }
         .wall-tag { font-size: calc(var(--fs-xs) * 0.9); margin-left: auto; padding-left: calc(var(--u) * 6); white-space: nowrap; }
         /* narrow book: MID alone on its line — the wall tag returns on wider panels */
         @container panel (max-width: 205px) { .wall-tag { display: none; } }

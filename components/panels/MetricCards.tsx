@@ -158,9 +158,9 @@ export function MetricCards() {
         .from-core {
           position: absolute; top: calc(var(--u) * -10); left: 0; z-index: 3;
           font-size: calc(var(--fs-xs) * 0.78); letter-spacing: 0.08em;
-          color: var(--cyan); background: rgba(5,10,18,0.92);
+          color: var(--cyan); background: rgba(7,12,19,0.92);
           border: 1px solid var(--cyan); padding: calc(var(--u) * 2) calc(var(--u) * 6);
-          text-shadow: 0 0 calc(var(--u) * 6) rgba(88,172,202,0.7);
+          text-shadow: 0 0 calc(var(--u) * 6) rgba(88,172,202,0.35);
           animation: coreChip 3.4s ease both; pointer-events: none; white-space: nowrap;
           width: fit-content;
         }
